@@ -52,6 +52,8 @@ make run
 
 - Default values are embedded; override via YAML or environment variables.
 - Env vars use prefix `SERVICE_` and replace dots with underscores.
+- Optional `.env` file is supported for local development via `gotenv`.
+- You can set `SERVICE_CONFIG_FILE` to point to a specific YAML file path.
 
 Examples:
 
@@ -66,6 +68,10 @@ YAML file lookup order:
 - `./config.yaml`
 - `./configs/config.yaml`
 - `../configs/config.yaml`
+
+Hot-reload:
+
+- If a config file is used, non-critical values like `log.level` are reloaded on change.
 
 ## Notes
 

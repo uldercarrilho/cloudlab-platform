@@ -3,6 +3,6 @@ server:
   debug: true
 
 log:
-  level: info
+  level: ${SERVICE_LOG_LEVEL:-info}
 
 

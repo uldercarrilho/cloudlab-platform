@@ -20,10 +20,11 @@ import (
 func main() {
 	log.SetFormatter(&log.TextFormatter{FullTimestamp: true})
 
-	cfg, err := config.Load()
+	cfgMgr, err := config.NewManager()
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
+	cfg := cfgMgr.Current()
 
 	// set log level from configuration
 	switch cfg.Log.Level {
@@ -36,6 +37,20 @@ func main() {
 	default:
 		log.SetLevel(log.InfoLevel)
 	}
+
+	// hot-reload: react to runtime log level changes when config file updates
+	cfgMgr.OnChange(func(newCfg *config.Config) {
+		switch newCfg.Log.Level {
+		case "debug":
+			log.SetLevel(log.DebugLevel)
+		case "warn":
+			log.SetLevel(log.WarnLevel)
+		case "error":
+			log.SetLevel(log.ErrorLevel)
+		default:
+			log.SetLevel(log.InfoLevel)
+		}
+	})
 
 	if cfg.Server.Debug {
 		gin.SetMode(gin.DebugMode)
