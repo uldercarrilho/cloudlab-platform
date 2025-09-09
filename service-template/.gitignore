@@ -1,0 +1,32 @@
+# Binaries and build outputs
+bin/
+build/
+dist/
+
+# Go modules vendor (if ever used)
+vendor/
+
+# Test artifacts
+coverage/
+*.out
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.*
+
+# IDE/editor
+.idea/
+.vscode/
+*.swp
+
+# OS/filesystem
+.DS_Store
+Thumbs.db
+
+# Docker
+**/.dockerignore
+
+
