@@ -13,6 +13,8 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/config"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/handlers"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
 )
 
 func main() {
@@ -42,16 +44,22 @@ func main() {
 	}
 
 	r := gin.New()
-	r.Use(gin.Recovery())
-	r.GET("/healthz", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
+	r.Use(
+		middleware.RequestID(),
+		middleware.Logger(),
+		middleware.RecoveryWithLogger(),
+	)
+	r.GET("/healthz", handlers.Liveness)
+	r.GET("/readyz", handlers.Readiness)
+	r.GET("/startupz", handlers.Startup)
 
 	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%d", cfg.Server.Port),
-		Handler:      r,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
+		Handler:           r,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	go func() {
