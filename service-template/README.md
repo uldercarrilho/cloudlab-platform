@@ -41,6 +41,30 @@ service-template/
 └── go.mod
 ```
 
+## Prerequisites
+
+- Go 1.25+
+- Protocol Buffer compiler (`protoc`)
+
+### Installing protoc
+
+**Ubuntu/Debian:**
+```bash
+sudo apt update
+sudo apt install -y protobuf-compiler
+```
+
+**macOS:**
+```bash
+brew install protobuf
+```
+
+**Windows:**
+Download from [Protocol Buffers releases](https://github.com/protocolbuffers/protobuf/releases) or use:
+```bash
+choco install protoc
+```
+
 ## Quick start
 
 ```
@@ -73,8 +97,31 @@ Hot-reload:
 
 - If a config file is used, non-critical values like `log.level` are reloaded on change.
 
-## Notes
+## gRPC Integration
 
-- Step 1 (Project Structure Setup) includes directory layout, Go module, build/deploy scripts, and a baseline configuration loader using environment variables with sensible defaults.
+- Enable and configure in YAML or env:
 
+```yaml
+grpc:
+  enabled: true
+  port: 9090
+  reflection: true
+```
 
+Env equivalents:
+
+```bash
+export SERVICE_GRPC_ENABLED=true
+export SERVICE_GRPC_PORT=9090
+```
+
+- Code generation for `.proto` files under `api/proto`:
+
+```bash
+make proto-tools   # one-time plugin install (requires protoc)
+make proto-gen     # generates to internal/genproto
+```
+
+**Note:** `make proto-tools` installs Go plugins but requires `protoc` to be installed first (see Prerequisites above).
+
+Register your services via the gRPC registrar hook in `cmd/server/main.go` (currently a no-op) when you add generated code.

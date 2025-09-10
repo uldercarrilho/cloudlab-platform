@@ -11,8 +11,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
+	"google.golang.org/grpc"
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/config"
+	healthv1 "github.com/uldercarrilho/cloudlab/platform/service-template/internal/genproto/health/v1"
+	grpcimpl "github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpc"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpcserver"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/handlers"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
 )
@@ -85,6 +89,23 @@ func main() {
 
 	log.Infof("server started on port %d", cfg.Server.Port)
 
+	// Start gRPC server if enabled
+	var stopGRPC func(context.Context) error
+	if cfg.GRPC.Enabled {
+		// Create and register gRPC services
+		healthService := grpcimpl.NewHealthService()
+
+		shutdown, err := grpcserver.Start(cfg.GRPC, func(s *grpc.Server) {
+			// Register the HealthService
+			healthv1.RegisterHealthServiceServer(s, healthService)
+		})
+		if err != nil {
+			log.Fatalf("failed to start gRPC server: %v", err)
+		}
+		stopGRPC = shutdown
+		log.Infof("gRPC server started on port %d", cfg.GRPC.Port)
+	}
+
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
@@ -94,6 +115,11 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Errorf("server shutdown error: %v", err)
+	}
+	if stopGRPC != nil {
+		if err := stopGRPC(ctx); err != nil {
+			log.Errorf("gRPC server shutdown error: %v", err)
+		}
 	}
 	log.Info("server exited cleanly")
 }

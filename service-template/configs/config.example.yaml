@@ -5,4 +5,14 @@ server:
 log:
   level: ${SERVICE_LOG_LEVEL:-info}
 
+grpc:
+  enabled: false
+  port: 9090
+  reflection: true
+  max_recv_msg_size: 4194304
+  max_send_msg_size: 4194304
+  auth:
+    enabled: false
+    header: authorization
+
 

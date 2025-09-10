@@ -14,7 +14,7 @@ DOCKERFILE ?= deployments/docker/Dockerfile
 IMAGE_NAME ?= $(APP_NAME):local
 COMPOSE_FILE ?= docker-compose.yml
 
-.PHONY: all deps build run test fmt fmt-check vet lint lint-install lint-upgrade coverage clean docker-build docker-run compose-up compose-down compose-logs help
+.PHONY: all deps build run test fmt fmt-check vet lint lint-install lint-upgrade coverage clean docker-build docker-run compose-up compose-down compose-logs proto-tools proto-gen help
 
 all: build ## Default target: build the binary
 
@@ -94,3 +94,27 @@ compose-logs: ## Tail Docker Compose logs
 help: ## Show this help
 	@echo "Available targets:" \
 	&& awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9][a-zA-Z0-9_-]*:.*## / {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
+
+# --- Protobuf / gRPC ---
+PROTO_DIR := api/proto
+PROTO_OUT := internal/genproto
+PROTOC := protoc
+
+proto-tools: ## Install protoc Go plugins (requires Go >=1.20)
+	@echo "==> Installing protoc Go plugins"
+	GO111MODULE=on go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.9
+	GO111MODULE=on go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1
+
+proto-gen: ## Generate Go code from .proto files into $(PROTO_OUT)
+	@echo "==> Generating protobuf and gRPC code"
+	@mkdir -p $(PROTO_OUT)
+	@FILES=$$(find $(PROTO_DIR) -type f -name "*.proto"); \
+	if [ -n "$$FILES" ]; then \
+		PATH="$$PATH:$(shell go env GOPATH)/bin" \
+		$(PROTOC) -I $(PROTO_DIR) \
+		--go_out=$(PROTO_OUT) --go_opt=paths=source_relative \
+		--go-grpc_out=$(PROTO_OUT) --go-grpc_opt=paths=source_relative \
+		$$FILES; \
+	else \
+		echo "No .proto files found under $(PROTO_DIR)"; \
+	fi

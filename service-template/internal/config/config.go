@@ -17,6 +17,7 @@ import (
 type Config struct {
 	Server ServerConfig `mapstructure:"server"`
 	Log    LogConfig    `mapstructure:"log"`
+	GRPC   GrpcConfig   `mapstructure:"grpc"`
 }
 
 type ServerConfig struct {
@@ -26,6 +27,20 @@ type ServerConfig struct {
 
 type LogConfig struct {
 	Level string `mapstructure:"level"`
+}
+
+type GrpcConfig struct {
+	Enabled        bool           `mapstructure:"enabled"`
+	Port           int            `mapstructure:"port"`
+	Reflection     bool           `mapstructure:"reflection"`
+	MaxRecvMsgSize int            `mapstructure:"max_recv_msg_size"`
+	MaxSendMsgSize int            `mapstructure:"max_send_msg_size"`
+	Auth           GrpcAuthConfig `mapstructure:"auth"`
+}
+
+type GrpcAuthConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Header  string `mapstructure:"header"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -62,6 +77,13 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("server.port")
 	_ = v.BindEnv("server.debug")
 	_ = v.BindEnv("log.level")
+	_ = v.BindEnv("grpc.enabled")
+	_ = v.BindEnv("grpc.port")
+	_ = v.BindEnv("grpc.reflection")
+	_ = v.BindEnv("grpc.max_recv_msg_size")
+	_ = v.BindEnv("grpc.max_send_msg_size")
+	_ = v.BindEnv("grpc.auth.enabled")
+	_ = v.BindEnv("grpc.auth.header")
 
 	setDefaults(v)
 
@@ -129,6 +151,14 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.port", 8080)
 	v.SetDefault("server.debug", true)
 	v.SetDefault("log.level", "info")
+	// gRPC defaults
+	v.SetDefault("grpc.enabled", false)
+	v.SetDefault("grpc.port", 9090)
+	v.SetDefault("grpc.reflection", true)
+	v.SetDefault("grpc.max_recv_msg_size", 4*1024*1024)
+	v.SetDefault("grpc.max_send_msg_size", 4*1024*1024)
+	v.SetDefault("grpc.auth.enabled", false)
+	v.SetDefault("grpc.auth.header", "authorization")
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -154,6 +184,20 @@ func validateConfig(cfg *Config) error {
 	}
 	if _, ok := allowedLogLevels[cfg.Log.Level]; !ok {
 		return errors.New("log.level must be one of: debug, info, warn, error")
+	}
+	if cfg.GRPC.Enabled {
+		if cfg.GRPC.Port <= 0 || cfg.GRPC.Port > 65535 {
+			return errors.New("grpc.port must be between 1 and 65535")
+		}
+		if cfg.GRPC.MaxRecvMsgSize <= 0 {
+			return errors.New("grpc.max_recv_msg_size must be positive")
+		}
+		if cfg.GRPC.MaxSendMsgSize <= 0 {
+			return errors.New("grpc.max_send_msg_size must be positive")
+		}
+		if cfg.GRPC.Auth.Enabled && strings.TrimSpace(cfg.GRPC.Auth.Header) == "" {
+			return errors.New("grpc.auth.header must not be empty")
+		}
 	}
 	return nil
 }

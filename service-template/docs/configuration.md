@@ -27,6 +27,18 @@ export SERVICE_SERVER_PORT=9090
 export SERVICE_LOG_LEVEL=debug
 ```
 
+Additional gRPC environment variables:
+
+```bash
+export SERVICE_GRPC_ENABLED=true
+export SERVICE_GRPC_PORT=9090
+export SERVICE_GRPC_REFLECTION=true
+export SERVICE_GRPC_MAX_RECV_MSG_SIZE=4194304
+export SERVICE_GRPC_MAX_SEND_MSG_SIZE=4194304
+export SERVICE_GRPC_AUTH_ENABLED=false
+export SERVICE_GRPC_AUTH_HEADER=authorization
+```
+
 ## YAML Configuration
 
 Lookup order:
@@ -52,6 +64,20 @@ log:
   level: ${SERVICE_LOG_LEVEL:-info}
 ```
 
+gRPC section example:
+
+```yaml
+grpc:
+  enabled: false
+  port: 9090
+  reflection: true
+  max_recv_msg_size: 4194304
+  max_send_msg_size: 4194304
+  auth:
+    enabled: false
+    header: authorization
+```
+
 Environment placeholders use `${VAR}` or `${VAR:-default}` and are expanded at runtime.
 
 ## Hot Reload
@@ -64,6 +90,8 @@ Environment placeholders use `${VAR}` or `${VAR:-default}` and are expanded at r
 
 - `server.port`: must be in [1, 65535]
 - `log.level`: one of `debug`, `info`, `warn`, `error`
+- `grpc.port`: must be in [1, 65535] when enabled
+- `grpc.max_recv_msg_size`, `grpc.max_send_msg_size`: positive integers
 
 Invalid configuration causes startup errors; invalid hot-reload changes are ignored.
 
