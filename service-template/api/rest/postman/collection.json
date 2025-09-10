@@ -1,0 +1,833 @@
+{
+  "info": {
+    "name": "Service Template API",
+    "description": "Complete API collection for CloudLab Service Template with all endpoints, authentication methods, and test scenarios",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Base URL for local development"
+    },
+    {
+      "key": "productionUrl",
+      "value": "https://api.cloudlab.dev",
+      "type": "string",
+      "description": "Production URL"
+    },
+    {
+      "key": "jwtToken",
+      "value": "YOUR_JWT_TOKEN",
+      "type": "string",
+      "description": "JWT Bearer token for authentication"
+    },
+    {
+      "key": "apiKey",
+      "value": "YOUR_API_KEY",
+      "type": "string",
+      "description": "API Key for authentication"
+    },
+    {
+      "key": "resourceId",
+      "value": "123e4567-e89b-12d3-a456-426614174000",
+      "type": "string",
+      "description": "Sample resource ID for testing"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Checks",
+      "description": "Kubernetes health check endpoints (no authentication required)",
+      "item": [
+        {
+          "name": "Liveness Probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/healthz",
+              "host": ["{{baseUrl}}"],
+              "path": ["healthz"]
+            },
+            "description": "Kubernetes liveness probe endpoint"
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness Probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/readyz",
+              "host": ["{{baseUrl}}"],
+              "path": ["readyz"]
+            },
+            "description": "Kubernetes readiness probe endpoint"
+          },
+          "response": []
+        },
+        {
+          "name": "Startup Probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/startupz",
+              "host": ["{{baseUrl}}"],
+              "path": ["startupz"]
+            },
+            "description": "Kubernetes startup probe endpoint"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "API v1",
+      "description": "API version 1 endpoints",
+      "item": [
+        {
+          "name": "Health",
+          "item": [
+            {
+              "name": "Health Status",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-API-Version",
+                    "value": "v1"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/health",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "health"]
+                },
+                "description": "Get health status with API versioning"
+              },
+              "response": []
+            },
+            {
+              "name": "Health Status (Accept Header Versioning)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/vnd.api+json;version=1"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/health",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "health"]
+                },
+                "description": "Get health status using Accept header versioning"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Resources",
+          "item": [
+            {
+              "name": "List Resources",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"]
+                },
+                "description": "List all resources"
+              },
+              "response": []
+            },
+            {
+              "name": "List Resources (with pagination)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources?page=1&limit=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "List resources with pagination"
+              },
+              "response": []
+            },
+            {
+              "name": "List Resources (with sorting)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources?sort=created_at:desc",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "created_at:desc"
+                    }
+                  ]
+                },
+                "description": "List resources with sorting"
+              },
+              "response": []
+            },
+            {
+              "name": "List Resources (with filtering)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources?filter=status:active",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "status:active"
+                    }
+                  ]
+                },
+                "description": "List resources with filtering"
+              },
+              "response": []
+            },
+            {
+              "name": "List Resources (combined parameters)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources?page=1&limit=5&sort=name:asc&filter=status:active,name:test",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "name:asc"
+                    },
+                    {
+                      "key": "filter",
+                      "value": "status:active,name:test"
+                    }
+                  ]
+                },
+                "description": "List resources with combined pagination, sorting, and filtering"
+              },
+              "response": []
+            },
+            {
+              "name": "Create Resource",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sample Resource\",\n  \"description\": \"This is a sample resource for testing\",\n  \"metadata\": {\n    \"category\": \"test\",\n    \"priority\": \"high\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources"]
+                },
+                "description": "Create a new resource"
+              },
+              "response": []
+            },
+            {
+              "name": "Get Resource by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources/{{resourceId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources", "{{resourceId}}"]
+                },
+                "description": "Get a specific resource by ID"
+              },
+              "response": []
+            },
+            {
+              "name": "Update Resource",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Updated Resource Name\",\n  \"description\": \"Updated description\",\n  \"status\": \"inactive\",\n  \"metadata\": {\n    \"category\": \"updated\",\n    \"priority\": \"medium\",\n    \"updated_by\": \"user123\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources/{{resourceId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources", "{{resourceId}}"]
+                },
+                "description": "Update an existing resource"
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Resource",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resources/{{resourceId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "resources", "{{resourceId}}"]
+                },
+                "description": "Delete a specific resource"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Admin",
+          "item": [
+            {
+              "name": "Get Metrics",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/metrics",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "admin", "metrics"]
+                },
+                "description": "Get system metrics"
+              },
+              "response": []
+            },
+            {
+              "name": "Get Configuration",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{jwtToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/config",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "admin", "config"]
+                },
+                "description": "Get non-sensitive configuration"
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "API v2",
+      "description": "API version 2 endpoints (future implementation)",
+      "item": [
+        {
+          "name": "Health",
+          "item": [
+            {
+              "name": "Health Status (v2)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-API-Version",
+                    "value": "v2"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/health",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v2", "health"]
+                },
+                "description": "Get health status for API v2 (returns 501 Not Implemented)"
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error Scenarios",
+      "description": "Test error handling and edge cases",
+      "item": [
+        {
+          "name": "Invalid API Version",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v3/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v3", "health"]
+            },
+            "description": "Test unsupported API version"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Resource ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwtToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources/invalid-id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources", "invalid-id"]
+            },
+            "description": "Test invalid resource ID format"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Resource - Missing Required Fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwtToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Missing required name field\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources"]
+            },
+            "description": "Test validation error for missing required fields"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Resource - Invalid Data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwtToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"description\": \"This is a very long description that exceeds the maximum length of 1000 characters. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incididunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis nostrud exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur? Quis autem vel eum iure reprehenderit qui in ea voluptate velit esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas nulla pariatur?\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources"]
+            },
+            "description": "Test validation error for invalid data (empty name, description too long)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Authentication Tests",
+      "description": "Test different authentication methods and scenarios",
+      "item": [
+        {
+          "name": "Missing Authorization Header",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources"]
+            },
+            "description": "Test request without authorization header"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid JWT Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.jwt.token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources"]
+            },
+            "description": "Test request with invalid JWT token"
+          },
+          "response": []
+        },
+        {
+          "name": "API Key Authentication",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources"]
+            },
+            "description": "Test API key authentication (alternative to JWT)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Versioned Resources (Advanced)",
+      "description": "Test version-aware resource endpoints with different API versions",
+      "item": [
+        {
+          "name": "v1 Resource Listing",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Version",
+                "value": "v1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources/versioned",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources", "versioned"]
+            },
+            "description": "List resources in v1 format (requires description field)"
+          },
+          "response": []
+        },
+        {
+          "name": "v2 Resource Listing",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Version",
+                "value": "v2"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/resources/versioned",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v2", "resources", "versioned"]
+            },
+            "description": "List resources in v2 format (includes pagination and links)"
+          },
+          "response": []
+        },
+        {
+          "name": "v1 Resource Creation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Version",
+                "value": "v1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Versioned Resource v1\",\n  \"description\": \"This is required for v1\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resources/versioned",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "resources", "versioned"]
+            },
+            "description": "Create resource in v1 format (description is required)"
+          },
+          "response": []
+        },
+        {
+          "name": "v2 Resource Creation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Version",
+                "value": "v2"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Versioned Resource v2\",\n  \"metadata\": {\n    \"category\": \"versioned\",\n    \"priority\": \"high\"\n  },\n  \"tags\": [\"v2\", \"versioned\", \"test\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/resources/versioned",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v2", "resources", "versioned"]
+            },
+            "description": "Create resource in v2 format (metadata and tags are required)"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request script",
+          "// You can add common setup logic here"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test script",
+          "// You can add common test assertions here",
+          "",
+          "// Example: Check if response has request_id",
+          "if (pm.response.json() && pm.response.json().request_id) {",
+          "    console.log('Request ID:', pm.response.json().request_id);",
+          "}"
+        ]
+      }
+    }
+  ]
+}

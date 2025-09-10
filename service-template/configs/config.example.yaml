@@ -15,4 +15,21 @@ grpc:
     enabled: false
     header: authorization
 
+api:
+  versioning:
+    enabled: true
+    default_version: v1
+    supported_versions: [v1, v2]
+    deprecation_warnings: true
+  validation:
+    enabled: true
+    strict_mode: false
+    custom_validators: true
+    error_details: true
+  serialization:
+    enabled: true
+    pretty_print: false
+    include_metadata: true
+    timestamp_format: "2006-01-02T15:04:05Z07:00"
+
 

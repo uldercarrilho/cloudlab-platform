@@ -18,6 +18,7 @@ type Config struct {
 	Server ServerConfig `mapstructure:"server"`
 	Log    LogConfig    `mapstructure:"log"`
 	GRPC   GrpcConfig   `mapstructure:"grpc"`
+	API    APIConfig    `mapstructure:"api"`
 }
 
 type ServerConfig struct {
@@ -41,6 +42,33 @@ type GrpcConfig struct {
 type GrpcAuthConfig struct {
 	Enabled bool   `mapstructure:"enabled"`
 	Header  string `mapstructure:"header"`
+}
+
+type APIConfig struct {
+	Versioning    APIVersioningConfig    `mapstructure:"versioning"`
+	Validation    APIValidationConfig    `mapstructure:"validation"`
+	Serialization APISerializationConfig `mapstructure:"serialization"`
+}
+
+type APIVersioningConfig struct {
+	Enabled             bool     `mapstructure:"enabled"`
+	DefaultVersion      string   `mapstructure:"default_version"`
+	SupportedVersions   []string `mapstructure:"supported_versions"`
+	DeprecationWarnings bool     `mapstructure:"deprecation_warnings"`
+}
+
+type APIValidationConfig struct {
+	Enabled          bool `mapstructure:"enabled"`
+	StrictMode       bool `mapstructure:"strict_mode"`
+	CustomValidators bool `mapstructure:"custom_validators"`
+	ErrorDetails     bool `mapstructure:"error_details"`
+}
+
+type APISerializationConfig struct {
+	Enabled         bool   `mapstructure:"enabled"`
+	PrettyPrint     bool   `mapstructure:"pretty_print"`
+	IncludeMetadata bool   `mapstructure:"include_metadata"`
+	TimestampFormat string `mapstructure:"timestamp_format"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -84,6 +112,19 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("grpc.max_send_msg_size")
 	_ = v.BindEnv("grpc.auth.enabled")
 	_ = v.BindEnv("grpc.auth.header")
+	// API configuration
+	_ = v.BindEnv("api.versioning.enabled")
+	_ = v.BindEnv("api.versioning.default_version")
+	_ = v.BindEnv("api.versioning.supported_versions")
+	_ = v.BindEnv("api.versioning.deprecation_warnings")
+	_ = v.BindEnv("api.validation.enabled")
+	_ = v.BindEnv("api.validation.strict_mode")
+	_ = v.BindEnv("api.validation.custom_validators")
+	_ = v.BindEnv("api.validation.error_details")
+	_ = v.BindEnv("api.serialization.enabled")
+	_ = v.BindEnv("api.serialization.pretty_print")
+	_ = v.BindEnv("api.serialization.include_metadata")
+	_ = v.BindEnv("api.serialization.timestamp_format")
 
 	setDefaults(v)
 
@@ -159,6 +200,19 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("grpc.max_send_msg_size", 4*1024*1024)
 	v.SetDefault("grpc.auth.enabled", false)
 	v.SetDefault("grpc.auth.header", "authorization")
+	// API defaults
+	v.SetDefault("api.versioning.enabled", true)
+	v.SetDefault("api.versioning.default_version", "v1")
+	v.SetDefault("api.versioning.supported_versions", []string{"v1", "v2"})
+	v.SetDefault("api.versioning.deprecation_warnings", true)
+	v.SetDefault("api.validation.enabled", true)
+	v.SetDefault("api.validation.strict_mode", false)
+	v.SetDefault("api.validation.custom_validators", true)
+	v.SetDefault("api.validation.error_details", true)
+	v.SetDefault("api.serialization.enabled", true)
+	v.SetDefault("api.serialization.pretty_print", false)
+	v.SetDefault("api.serialization.include_metadata", true)
+	v.SetDefault("api.serialization.timestamp_format", "2006-01-02T15:04:05Z07:00")
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -199,6 +253,28 @@ func validateConfig(cfg *Config) error {
 			return errors.New("grpc.auth.header must not be empty")
 		}
 	}
+
+	// Validate API configuration
+	if cfg.API.Versioning.Enabled {
+		if strings.TrimSpace(cfg.API.Versioning.DefaultVersion) == "" {
+			return errors.New("api.versioning.default_version must not be empty")
+		}
+		if len(cfg.API.Versioning.SupportedVersions) == 0 {
+			return errors.New("api.versioning.supported_versions must not be empty")
+		}
+		// Check if default version is in supported versions
+		defaultInSupported := false
+		for _, version := range cfg.API.Versioning.SupportedVersions {
+			if version == cfg.API.Versioning.DefaultVersion {
+				defaultInSupported = true
+				break
+			}
+		}
+		if !defaultInSupported {
+			return errors.New("api.versioning.default_version must be in supported_versions")
+		}
+	}
+
 	return nil
 }
 

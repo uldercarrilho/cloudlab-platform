@@ -125,3 +125,66 @@ make proto-gen     # generates to internal/genproto
 **Note:** `make proto-tools` installs Go plugins but requires `protoc` to be installed first (see Prerequisites above).
 
 Register your services via the gRPC registrar hook in `cmd/server/main.go` (currently a no-op) when you add generated code.
+
+## REST API Integration
+
+The template includes a comprehensive REST API with the following features:
+
+### Features
+- **API Versioning**: Multiple versioning strategies (URL path, headers, Accept header)
+- **Request Validation**: Comprehensive input validation with custom validators
+- **Response Serialization**: Consistent JSON response formatting
+- **Error Handling**: Standardized error responses with detailed information
+- **Middleware**: Request ID, logging, recovery, and content type handling
+- **OpenAPI Specification**: Complete OpenAPI 3.0 specification
+
+### API Endpoints
+- Health checks: `/healthz`, `/readyz`, `/startupz`
+- API health: `/api/v1/health`
+- Resource management: `/api/v1/resources` (CRUD operations)
+- Admin endpoints: `/api/v1/admin/metrics`, `/api/v1/admin/config`
+
+### Configuration
+```yaml
+api:
+  versioning:
+    enabled: true
+    default_version: v1
+    supported_versions: [v1, v2]
+  validation:
+    enabled: true
+    custom_validators: true
+  serialization:
+    enabled: true
+    include_metadata: true
+```
+
+### Environment Variables
+```bash
+SERVICE_API_VERSIONING_ENABLED=true
+SERVICE_API_VALIDATION_ENABLED=true
+SERVICE_API_SERIALIZATION_ENABLED=true
+```
+
+### Usage Examples
+```bash
+# Health check
+curl http://localhost:8080/healthz
+
+# List resources
+curl http://localhost:8080/api/v1/resources
+
+# Create resource
+curl -X POST http://localhost:8080/api/v1/resources \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Test Resource", "description": "Test description"}'
+```
+
+For detailed API documentation, see [docs/rest-api.md](docs/rest-api.md) and [docs/api-versioning.md](docs/api-versioning.md).
+
+## Documentation
+
+- [Configuration Guide](docs/configuration.md)
+- [REST API Documentation](docs/rest-api.md)
+- [API Versioning Strategy](docs/api-versioning.md)
+- [OpenAPI Specification](api/rest/openapi/v1/service.yaml)

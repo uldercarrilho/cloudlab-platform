@@ -17,8 +17,8 @@ import (
 	healthv1 "github.com/uldercarrilho/cloudlab/platform/service-template/internal/genproto/health/v1"
 	grpcimpl "github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpc"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpcserver"
-	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/handlers"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/routes"
 )
 
 func main() {
@@ -63,14 +63,25 @@ func main() {
 	}
 
 	r := gin.New()
+
+	// Apply global middleware
 	r.Use(
 		middleware.RequestID(),
 		middleware.Logger(),
 		middleware.RecoveryWithLogger(),
+		middleware.ContentTypeMiddleware(),
 	)
-	r.GET("/healthz", handlers.Liveness)
-	r.GET("/readyz", handlers.Readiness)
-	r.GET("/startupz", handlers.Startup)
+
+	// Apply API-specific middleware if enabled
+	if cfg.API.Serialization.Enabled {
+		r.Use(middleware.JSONResponseMiddleware())
+	}
+	if cfg.API.Validation.Enabled {
+		r.Use(middleware.ValidationMiddleware())
+	}
+
+	// Setup REST API routes
+	routes.SetupRESTRoutes(r)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
