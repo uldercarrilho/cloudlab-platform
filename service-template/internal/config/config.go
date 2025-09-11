@@ -15,10 +15,11 @@ import (
 )
 
 type Config struct {
-	Server ServerConfig `mapstructure:"server"`
-	Log    LogConfig    `mapstructure:"log"`
-	GRPC   GrpcConfig   `mapstructure:"grpc"`
-	API    APIConfig    `mapstructure:"api"`
+	Server  ServerConfig  `mapstructure:"server"`
+	Log     LogConfig     `mapstructure:"log"`
+	GRPC    GrpcConfig    `mapstructure:"grpc"`
+	API     APIConfig     `mapstructure:"api"`
+	GraphQL GraphQLConfig `mapstructure:"graphql"`
 }
 
 type ServerConfig struct {
@@ -69,6 +70,32 @@ type APISerializationConfig struct {
 	PrettyPrint     bool   `mapstructure:"pretty_print"`
 	IncludeMetadata bool   `mapstructure:"include_metadata"`
 	TimestampFormat string `mapstructure:"timestamp_format"`
+}
+
+type GraphQLConfig struct {
+	Enabled       bool                       `mapstructure:"enabled"`
+	Path          string                     `mapstructure:"path"`
+	Playground    GraphQLPlaygroundConfig    `mapstructure:"playground"`
+	Introspection bool                       `mapstructure:"introspection"`
+	Complexity    GraphQLComplexityConfig    `mapstructure:"complexity"`
+	Subscriptions GraphQLSubscriptionsConfig `mapstructure:"subscriptions"`
+}
+
+type GraphQLPlaygroundConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Path    string `mapstructure:"path"`
+}
+
+type GraphQLComplexityConfig struct {
+	Enabled     bool `mapstructure:"enabled"`
+	MaxDepth    int  `mapstructure:"max_depth"`
+	MaxCost     int  `mapstructure:"max_cost"`
+	DefaultCost int  `mapstructure:"default_cost"`
+}
+
+type GraphQLSubscriptionsConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Path    string `mapstructure:"path"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -125,6 +152,18 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("api.serialization.pretty_print")
 	_ = v.BindEnv("api.serialization.include_metadata")
 	_ = v.BindEnv("api.serialization.timestamp_format")
+	// GraphQL configuration
+	_ = v.BindEnv("graphql.enabled")
+	_ = v.BindEnv("graphql.path")
+	_ = v.BindEnv("graphql.playground.enabled")
+	_ = v.BindEnv("graphql.playground.path")
+	_ = v.BindEnv("graphql.introspection")
+	_ = v.BindEnv("graphql.complexity.enabled")
+	_ = v.BindEnv("graphql.complexity.max_depth")
+	_ = v.BindEnv("graphql.complexity.max_cost")
+	_ = v.BindEnv("graphql.complexity.default_cost")
+	_ = v.BindEnv("graphql.subscriptions.enabled")
+	_ = v.BindEnv("graphql.subscriptions.path")
 
 	setDefaults(v)
 
@@ -213,6 +252,18 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("api.serialization.pretty_print", false)
 	v.SetDefault("api.serialization.include_metadata", true)
 	v.SetDefault("api.serialization.timestamp_format", "2006-01-02T15:04:05Z07:00")
+	// GraphQL defaults
+	v.SetDefault("graphql.enabled", false)
+	v.SetDefault("graphql.path", "/graphql")
+	v.SetDefault("graphql.playground.enabled", true)
+	v.SetDefault("graphql.playground.path", "/playground")
+	v.SetDefault("graphql.introspection", true)
+	v.SetDefault("graphql.complexity.enabled", true)
+	v.SetDefault("graphql.complexity.max_depth", 10)
+	v.SetDefault("graphql.complexity.max_cost", 1000)
+	v.SetDefault("graphql.complexity.default_cost", 1)
+	v.SetDefault("graphql.subscriptions.enabled", false)
+	v.SetDefault("graphql.subscriptions.path", "/subscriptions")
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -272,6 +323,30 @@ func validateConfig(cfg *Config) error {
 		}
 		if !defaultInSupported {
 			return errors.New("api.versioning.default_version must be in supported_versions")
+		}
+	}
+
+	// Validate GraphQL configuration
+	if cfg.GraphQL.Enabled {
+		if strings.TrimSpace(cfg.GraphQL.Path) == "" {
+			return errors.New("graphql.path must not be empty")
+		}
+		if cfg.GraphQL.Complexity.Enabled {
+			if cfg.GraphQL.Complexity.MaxDepth <= 0 {
+				return errors.New("graphql.complexity.max_depth must be positive")
+			}
+			if cfg.GraphQL.Complexity.MaxCost <= 0 {
+				return errors.New("graphql.complexity.max_cost must be positive")
+			}
+			if cfg.GraphQL.Complexity.DefaultCost < 0 {
+				return errors.New("graphql.complexity.default_cost must be non-negative")
+			}
+		}
+		if cfg.GraphQL.Playground.Enabled && strings.TrimSpace(cfg.GraphQL.Playground.Path) == "" {
+			return errors.New("graphql.playground.path must not be empty when playground is enabled")
+		}
+		if cfg.GraphQL.Subscriptions.Enabled && strings.TrimSpace(cfg.GraphQL.Subscriptions.Path) == "" {
+			return errors.New("graphql.subscriptions.path must not be empty when subscriptions are enabled")
 		}
 	}
 

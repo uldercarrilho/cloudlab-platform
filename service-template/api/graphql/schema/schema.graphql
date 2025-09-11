@@ -1,0 +1,188 @@
+# GraphQL Schema Template for CloudLab Services
+# This schema demonstrates common patterns for e-commerce microservices
+
+# Scalar types
+scalar Time
+scalar UUID
+scalar JSON
+
+# Common types for distributed systems
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type Error {
+  message: String!
+  code: String
+  field: String
+  details: JSON
+}
+
+# Base entity interface
+interface Node {
+  id: UUID!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+# Sample domain types (customize per service)
+type User implements Node {
+  id: UUID!
+  email: String!
+  name: String!
+  status: UserStatus!
+  profile: UserProfile
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+type UserProfile {
+  firstName: String
+  lastName: String
+  avatar: String
+  preferences: JSON
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+}
+
+# Connection types for pagination
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type UserEdge {
+  node: User!
+  cursor: String!
+}
+
+# Input types for mutations
+input CreateUserInput {
+  email: String!
+  name: String!
+  profile: UserProfileInput
+}
+
+input UpdateUserInput {
+  id: UUID!
+  name: String
+  profile: UserProfileInput
+  status: UserStatus
+}
+
+input UserProfileInput {
+  firstName: String
+  lastName: String
+  avatar: String
+  preferences: JSON
+}
+
+input UserFilter {
+  status: UserStatus
+  email: String
+  name: String
+}
+
+input UserOrderBy {
+  field: UserOrderField!
+  direction: OrderDirection!
+}
+
+enum UserOrderField {
+  CREATED_AT
+  UPDATED_AT
+  EMAIL
+  NAME
+}
+
+enum OrderDirection {
+  ASC
+  DESC
+}
+
+# Query type
+type Query {
+  # Health check
+  health: HealthStatus!
+  
+  # User queries
+  user(id: UUID!): User
+  users(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    filter: UserFilter
+    orderBy: UserOrderBy
+  ): UserConnection!
+  
+  # Service-specific queries (customize per service)
+  me: User
+}
+
+# Mutation type
+type Mutation {
+  # User mutations
+  createUser(input: CreateUserInput!): CreateUserPayload!
+  updateUser(input: UpdateUserInput!): UpdateUserPayload!
+  deleteUser(id: UUID!): DeleteUserPayload!
+  
+  # Service-specific mutations (customize per service)
+  updateProfile(input: UserProfileInput!): UpdateProfilePayload!
+}
+
+# Subscription type
+type Subscription {
+  # User subscriptions
+  userCreated: User!
+  userUpdated(userId: UUID!): User!
+  userDeleted(userId: UUID!): UUID!
+  
+  # Service-specific subscriptions (customize per service)
+  profileUpdated(userId: UUID!): User!
+}
+
+# Response types
+type CreateUserPayload {
+  user: User
+  errors: [Error!]!
+}
+
+type UpdateUserPayload {
+  user: User
+  errors: [Error!]!
+}
+
+type DeleteUserPayload {
+  success: Boolean!
+  errors: [Error!]!
+}
+
+type UpdateProfilePayload {
+  user: User
+  errors: [Error!]!
+}
+
+type HealthStatus {
+  status: String!
+  timestamp: Time!
+  version: String!
+  uptime: String!
+  dependencies: [DependencyStatus!]!
+}
+
+type DependencyStatus {
+  name: String!
+  status: String!
+  responseTime: String
+  lastChecked: Time!
+}

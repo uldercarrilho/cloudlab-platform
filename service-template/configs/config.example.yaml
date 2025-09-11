@@ -32,4 +32,20 @@ api:
     include_metadata: true
     timestamp_format: "2006-01-02T15:04:05Z07:00"
 
+graphql:
+  enabled: false
+  path: "/graphql"
+  playground:
+    enabled: true
+    path: "/playground"
+  introspection: true
+  complexity:
+    enabled: true
+    max_depth: 10
+    max_cost: 1000
+    default_cost: 1
+  subscriptions:
+    enabled: false
+    path: "/subscriptions"
+
 

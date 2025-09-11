@@ -1,0 +1,30 @@
+# GraphQL Code Generation Configuration
+# This file configures gqlgen to generate Go code from GraphQL schema
+
+# Schema files to process
+schema:
+  - schema/schema.graphql
+
+# Generated code output configuration
+exec:
+  filename: ../../internal/graphql/generated.go
+  package: graphql
+
+# Model generation configuration
+model:
+  filename: ../../internal/graphql/models_gen.go
+  package: graphql
+
+# Resolver generation configuration
+resolver:
+  layout: follow-schema
+  dir: ../../internal/graphql
+  package: graphql
+  filename_template: "{name}.resolvers.go"
+
+# Skip generation for specific types (use existing Go types)
+skip_mod_tidy: false
+
+# Additional configuration
+struct_tag: json
+omit_slice_element_pointers: false

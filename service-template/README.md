@@ -45,6 +45,7 @@ service-template/
 
 - Go 1.25+
 - Protocol Buffer compiler (`protoc`)
+- gqlgen (for GraphQL code generation)
 
 ### Installing protoc
 
@@ -63,6 +64,12 @@ brew install protobuf
 Download from [Protocol Buffers releases](https://github.com/protocolbuffers/protobuf/releases) or use:
 ```bash
 choco install protoc
+```
+
+### Installing gqlgen
+
+```bash
+go install github.com/99designs/gqlgen/cmd/gqlgen@latest
 ```
 
 ## Quick start
@@ -125,6 +132,67 @@ make proto-gen     # generates to internal/genproto
 **Note:** `make proto-tools` installs Go plugins but requires `protoc` to be installed first (see Prerequisites above).
 
 Register your services via the gRPC registrar hook in `cmd/server/main.go` (currently a no-op) when you add generated code.
+
+## GraphQL Integration
+
+The template includes comprehensive GraphQL support with the following features:
+
+### Features
+- **Schema-First Development**: Define your API schema in GraphQL SDL
+- **Type Safety**: Generated Go types from GraphQL schema
+- **Query Complexity Analysis**: Prevent expensive queries with configurable limits
+- **Introspection**: Built-in schema introspection for development
+- **GraphQL Playground**: Interactive query interface for testing
+- **Real-time Subscriptions**: WebSocket-based subscriptions (placeholder implementation)
+- **Error Handling**: Structured error responses with proper HTTP status codes
+- **Context Integration**: Request context propagation for authentication and tracing
+
+### Configuration
+
+Enable GraphQL in your configuration:
+
+```yaml
+graphql:
+  enabled: true
+  path: "/graphql"
+  playground:
+    enabled: true
+    path: "/playground"
+  introspection: true
+  complexity:
+    enabled: true
+    max_depth: 10
+    max_cost: 1000
+    default_cost: 1
+```
+
+Environment variables:
+```bash
+export SERVICE_GRAPHQL_ENABLED=true
+export SERVICE_GRAPHQL_PATH=/graphql
+export SERVICE_GRAPHQL_PLAYGROUND_ENABLED=true
+```
+
+### Code Generation
+
+Generate GraphQL code from schema:
+
+```bash
+make graphql-tools   # one-time gqlgen install
+make graphql-gen     # generates to internal/graphql
+```
+
+### Usage
+
+1. Define your schema in `api/graphql/schema/schema.graphql`
+2. Configure gqlgen in `api/graphql/gqlgen.yml`
+3. Run `make graphql-gen` to generate resolvers
+4. Implement your resolvers in `internal/graphql/`
+5. Enable GraphQL in configuration and restart the service
+
+Access the GraphQL playground at `/playground` (or configured path) for interactive testing.
+
+For detailed GraphQL usage, see [GraphQL Documentation](docs/graphql.md).
 
 ## REST API Integration
 

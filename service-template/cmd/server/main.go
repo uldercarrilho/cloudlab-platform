@@ -15,10 +15,12 @@ import (
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/config"
 	healthv1 "github.com/uldercarrilho/cloudlab/platform/service-template/internal/genproto/health/v1"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/graphqlserver"
 	grpcimpl "github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpc"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpcserver"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/routes"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/services"
 )
 
 func main() {
@@ -83,6 +85,27 @@ func main() {
 	// Setup REST API routes
 	routes.SetupRESTRoutes(r)
 
+	// Setup GraphQL server if enabled
+	var graphqlServer *graphqlserver.Server
+	if cfg.GraphQL.Enabled {
+		// Create services
+		userService := services.NewMockUserService(log.StandardLogger())
+
+		// Create GraphQL server
+		var err error
+		graphqlServer, err = graphqlserver.NewServer(cfg, log.StandardLogger(), userService)
+		if err != nil {
+			log.Fatalf("failed to create GraphQL server: %v", err)
+		}
+
+		// Setup GraphQL routes
+		graphqlServer.SetupRoutes(r)
+		log.Infof("GraphQL server enabled on path %s", cfg.GraphQL.Path)
+		if cfg.GraphQL.Playground.Enabled {
+			log.Infof("GraphQL playground enabled on path %s", cfg.GraphQL.Playground.Path)
+		}
+	}
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
 		Handler:           r,
@@ -130,6 +153,11 @@ func main() {
 	if stopGRPC != nil {
 		if err := stopGRPC(ctx); err != nil {
 			log.Errorf("gRPC server shutdown error: %v", err)
+		}
+	}
+	if graphqlServer != nil {
+		if err := graphqlServer.Shutdown(ctx); err != nil {
+			log.Errorf("GraphQL server shutdown error: %v", err)
 		}
 	}
 	log.Info("server exited cleanly")

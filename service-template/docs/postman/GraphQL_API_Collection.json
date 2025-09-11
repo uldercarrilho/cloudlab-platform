@@ -1,0 +1,452 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "CloudLab Service Template - GraphQL API",
+		"description": "Complete collection of GraphQL queries and mutations for the CloudLab Service Template with clean, readable GraphQL formatting.\n\n## Base URL\nhttp://127.0.0.1:8080/graphql\n\n## Available Operations\n- Health Check\n- User Management (CRUD)\n- User Listing with Pagination, Filtering, and Sorting",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Health & System",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query HealthCheck {\n  health {\n    status\n    timestamp\n    version\n    uptime\n    dependencies {\n      name\n      status\n      responseTime\n      lastChecked\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Check the health status of the service and its dependencies"
+					}
+				}
+			]
+		},
+		{
+			"name": "User Queries",
+			"item": [
+				{
+					"name": "Get All Users (Basic)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetAllUsers {\n  users(first: 10) {\n    edges {\n      node {\n        id\n        email\n        name\n        status\n        profile {\n          firstName\n          lastName\n          avatar\n          preferences\n        }\n        createdAt\n        updatedAt\n      }\n      cursor\n    }\n    pageInfo {\n      hasNextPage\n      hasPreviousPage\n      startCursor\n      endCursor\n    }\n    totalCount\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Retrieve all users with pagination (first 10 users)"
+					}
+				},
+				{
+					"name": "Get Users with Pagination",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetUsersWithPagination {\n  users(first: 5) {\n    edges {\n      node {\n        id\n        email\n        name\n        status\n        profile {\n          firstName\n          lastName\n        }\n      }\n      cursor\n    }\n    pageInfo {\n      hasNextPage\n      hasPreviousPage\n    }\n    totalCount\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Get first 5 users with pagination info"
+					}
+				},
+				{
+					"name": "Get Users by Status (Active)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetActiveUsers {\n  users(\n    first: 10\n    filter: { status: ACTIVE }\n  ) {\n    edges {\n      node {\n        id\n        email\n        name\n        status\n        profile {\n          firstName\n          lastName\n        }\n      }\n    }\n    totalCount\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Filter users by ACTIVE status"
+					}
+				},
+				{
+					"name": "Get Users Sorted by Email",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetUsersSortedByEmail {\n  users(\n    first: 10\n    orderBy: { field: EMAIL, direction: ASC }\n  ) {\n    edges {\n      node {\n        id\n        email\n        name\n        status\n      }\n    }\n    totalCount\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Get users sorted by email in ascending order"
+					}
+				},
+				{
+					"name": "Get Single User by ID",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetUserById($userId: UUID!) {\n  user(id: $userId) {\n    id\n    email\n    name\n    status\n    profile {\n      firstName\n      lastName\n      avatar\n      preferences\n    }\n    createdAt\n    updatedAt\n  }\n}",
+								"variables": "{\n  \"userId\": \"REPLACE_WITH_ACTUAL_USER_ID\"\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Get a specific user by their UUID. Replace REPLACE_WITH_ACTUAL_USER_ID with a real user ID."
+					}
+				}
+			]
+		},
+		{
+			"name": "User Mutations",
+			"item": [
+				{
+					"name": "Create User (Basic)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation CreateBasicUser {\n  createUser(input: {\n    email: \"newuser@example.com\"\n    name: \"New User\"\n  }) {\n    user {\n      id\n      email\n      name\n      status\n      createdAt\n    }\n    errors {\n      message\n      code\n      field\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Create a new user with just email and name"
+					}
+				},
+				{
+					"name": "Create User with Profile",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation CreateUserWithProfile {\n  createUser(input: {\n    email: \"profile.user@example.com\"\n    name: \"Profile User\"\n    profile: {\n      firstName: \"Profile\"\n      lastName: \"User\"\n      avatar: \"https://example.com/avatar.jpg\"\n    }\n  }) {\n    user {\n      id\n      email\n      name\n      status\n      profile {\n        firstName\n        lastName\n        avatar\n      }\n      createdAt\n    }\n    errors {\n      message\n      code\n      field\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Create a new user with complete profile information"
+					}
+				},
+				{
+					"name": "Create User with Variables",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation CreateUserWithVariables($input: CreateUserInput!) {\n  createUser(input: $input) {\n    user {\n      id\n      email\n      name\n      status\n      profile {\n        firstName\n        lastName\n        avatar\n      }\n      createdAt\n      updatedAt\n    }\n    errors {\n      message\n      code\n      field\n      details\n    }\n  }\n}",
+								"variables": "{\n  \"input\": {\n    \"email\": \"variable.user@example.com\",\n    \"name\": \"Variable User\",\n    \"profile\": {\n      \"firstName\": \"Variable\",\n      \"lastName\": \"User\",\n      \"avatar\": \"https://example.com/variable-avatar.png\"\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Create a user using GraphQL variables (recommended approach)"
+					}
+				},
+				{
+					"name": "Create User - Duplicate Email Test",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation CreateDuplicateUser {\n  createUser(input: {\n    email: \"john.doe@example.com\"\n    name: \"Duplicate User\"\n  }) {\n    user {\n      id\n      email\n      name\n    }\n    errors {\n      message\n      code\n      field\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Test error handling by trying to create a user with an email that already exists"
+					}
+				}
+			]
+		},
+		{
+			"name": "Complex Queries",
+			"item": [
+				{
+					"name": "Multi-Field Query with Fragments",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "fragment UserInfo on User {\n  id\n  email\n  name\n  status\n  createdAt\n}\n\nfragment ProfileInfo on UserProfile {\n  firstName\n  lastName\n  avatar\n}\n\nquery ComplexQuery {\n  health {\n    status\n    version\n  }\n  \n  activeUsers: users(\n    first: 5\n    filter: { status: ACTIVE }\n    orderBy: { field: NAME, direction: ASC }\n  ) {\n    edges {\n      node {\n        ...UserInfo\n        profile {\n          ...ProfileInfo\n        }\n      }\n    }\n    totalCount\n  }\n  \n  pendingUsers: users(\n    first: 3\n    filter: { status: PENDING }\n  ) {\n    edges {\n      node {\n        ...UserInfo\n      }\n    }\n    totalCount\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Complex query using fragments and aliases to get health status and different user groups"
+					}
+				},
+				{
+					"name": "Paginated Users Complete",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query PaginatedUsersComplete($first: Int, $after: String, $orderBy: UserOrderBy) {\n  users(first: $first, after: $after, orderBy: $orderBy) {\n    edges {\n      node {\n        id\n        email\n        name\n        status\n        profile {\n          firstName\n          lastName\n          avatar\n          preferences\n        }\n        createdAt\n        updatedAt\n      }\n      cursor\n    }\n    pageInfo {\n      hasNextPage\n      hasPreviousPage\n      startCursor\n      endCursor\n    }\n    totalCount\n  }\n}",
+								"variables": "{\n  \"first\": 2,\n  \"orderBy\": {\n    \"field\": \"CREATED_AT\",\n    \"direction\": \"DESC\"\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Complete paginated query with variables for flexible testing"
+					}
+				}
+			]
+		},
+		{
+			"name": "Error Testing",
+			"item": [
+				{
+					"name": "Invalid User ID Format",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetUserInvalidId {\n  user(id: \"invalid-uuid-format\") {\n    id\n    email\n    name\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Test error handling with invalid UUID format"
+					}
+				},
+				{
+					"name": "Non-existent User ID",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query GetNonExistentUser {\n  user(id: \"12345678-1234-1234-1234-123456789012\") {\n    id\n    email\n    name\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Test error handling when requesting a user that doesn't exist"
+					}
+				}
+			]
+		},
+		{
+			"name": "Introspection",
+			"item": [
+				{
+					"name": "Schema Types",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query IntrospectionQuery {\n  __schema {\n    types {\n      name\n      kind\n      description\n    }\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": ["{{base_url}}"],
+							"path": ["graphql"]
+						},
+						"description": "Get all available types in the GraphQL schema"
+					}
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Set default base URL if not already set",
+					"if (!pm.environment.get('base_url')) {",
+					"    pm.environment.set('base_url', 'http://127.0.0.1:8080');",
+					"}"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Common test script for GraphQL responses",
+					"pm.test('Response status code is 200', function () {",
+					"    pm.expect(pm.response.code).to.equal(200);",
+					"});",
+					"",
+					"pm.test('Response has data or errors', function () {",
+					"    const responseJson = pm.response.json();",
+					"    pm.expect(responseJson).to.have.any.keys('data', 'errors');",
+					"});",
+					"",
+					"pm.test('Content-Type is application/json', function () {",
+					"    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+					"});",
+					"",
+					"// Log GraphQL errors if present",
+					"const responseJson = pm.response.json();",
+					"if (responseJson.errors && responseJson.errors.length > 0) {",
+					"    console.log('GraphQL Errors:', responseJson.errors);",
+					"}"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8080",
+			"description": "Base URL for the GraphQL API",
+			"type": "string"
+		}
+	]
+}

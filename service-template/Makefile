@@ -14,7 +14,7 @@ DOCKERFILE ?= deployments/docker/Dockerfile
 IMAGE_NAME ?= $(APP_NAME):local
 COMPOSE_FILE ?= docker-compose.yml
 
-.PHONY: all deps build run test fmt fmt-check vet lint lint-install lint-upgrade coverage clean docker-build docker-run compose-up compose-down compose-logs proto-tools proto-gen help
+.PHONY: all deps build run test fmt fmt-check vet lint lint-install lint-upgrade coverage clean docker-build docker-run compose-up compose-down compose-logs proto-tools proto-gen graphql-tools graphql-gen help
 
 all: build ## Default target: build the binary
 
@@ -117,4 +117,24 @@ proto-gen: ## Generate Go code from .proto files into $(PROTO_OUT)
 		$$FILES; \
 	else \
 		echo "No .proto files found under $(PROTO_DIR)"; \
+	fi
+
+# --- GraphQL ---
+GRAPHQL_DIR := api/graphql
+GRAPHQL_OUT := internal/graphql
+GQLGEN := gqlgen
+
+graphql-tools: ## Install gqlgen for GraphQL code generation
+	@echo "==> Installing gqlgen"
+	GO111MODULE=on go install github.com/99designs/gqlgen@latest
+
+graphql-gen: ## Generate Go code from GraphQL schema
+	@echo "==> Generating GraphQL code"
+	@mkdir -p $(GRAPHQL_OUT)
+	@if [ -f "$(GRAPHQL_DIR)/gqlgen.yml" ]; then \
+		cd $(GRAPHQL_DIR) && \
+		PATH="$$PATH:$(shell go env GOPATH)/bin" \
+		$(GQLGEN) generate; \
+	else \
+		echo "No gqlgen.yml found under $(GRAPHQL_DIR)"; \
 	fi
