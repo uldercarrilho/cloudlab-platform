@@ -158,6 +158,31 @@ func Readiness(c *gin.Context) {
 				}
 			}
 		}
+
+		// Add Elasticsearch status if enabled
+		if healthDeps.DatabaseManager.IsElasticsearchEnabled() {
+			stats := healthDeps.DatabaseManager.GetElasticsearchStats()
+			if enabled, ok := stats["enabled"].(bool); ok && enabled {
+				// Elasticsearch health is already checked in database health check above
+				// Just add connection statistics
+				if hosts, ok := stats["hosts"].([]string); ok && len(hosts) > 0 {
+					checks["elasticsearch_hosts"] = fmt.Sprintf("%d host(s)", len(hosts))
+				}
+				if indexPrefix, ok := stats["index_prefix"].(string); ok {
+					checks["elasticsearch_prefix"] = indexPrefix
+				}
+				if health, ok := stats["health"].(string); ok {
+					checks["elasticsearch_cluster"] = health
+				}
+				if gzip, ok := stats["gzip"].(bool); ok {
+					gzipStatus := "disabled"
+					if gzip {
+						gzipStatus = "enabled"
+					}
+					checks["elasticsearch_compression"] = gzipStatus
+				}
+			}
+		}
 	} else {
 		checks["database"] = "disabled"
 

@@ -105,5 +105,27 @@ database:
     write_timeout: "30s"
     query_timeout: "60s"
     health_check: true
+  elasticsearch:
+    enabled: false
+    hosts: 
+      - ${SERVICE_DATABASE_ELASTICSEARCH_HOST:-http://localhost:9200}
+    username: ${SERVICE_DATABASE_ELASTICSEARCH_USERNAME:-}
+    password: ${SERVICE_DATABASE_ELASTICSEARCH_PASSWORD:-}
+    cloud_id: ${SERVICE_DATABASE_ELASTICSEARCH_CLOUD_ID:-}
+    api_key: ${SERVICE_DATABASE_ELASTICSEARCH_API_KEY:-}
+    certificate: ${SERVICE_DATABASE_ELASTICSEARCH_CERTIFICATE:-}
+    certificate_key: ${SERVICE_DATABASE_ELASTICSEARCH_CERTIFICATE_KEY:-}
+    ca_certificate: ${SERVICE_DATABASE_ELASTICSEARCH_CA_CERTIFICATE:-}
+    skip_verify: ${SERVICE_DATABASE_ELASTICSEARCH_SKIP_VERIFY:-true}
+    max_retries: 3
+    retry_backoff: "100ms"
+    max_retry_backoff: "30s"
+    timeout: "30s"
+    keep_alive: "30s"
+    max_idle_conns: 10
+    health_check: true
+    index_prefix: ${SERVICE_DATABASE_ELASTICSEARCH_INDEX_PREFIX:-cloudlab}
+    sniff: ${SERVICE_DATABASE_ELASTICSEARCH_SNIFF:-false}
+    gzip: ${SERVICE_DATABASE_ELASTICSEARCH_GZIP:-true}
 
 

@@ -305,6 +305,90 @@ topPages, err := analyticsRepo.GetTopPages(ctx, startTime, endTime, 10)
 
 See [docs/clickhouse.md](docs/clickhouse.md) for complete documentation.
 
+## Elasticsearch Integration
+
+The template includes comprehensive Elasticsearch integration for advanced search functionality.
+
+### Features
+
+- **Connection Management**: Robust cluster connection with health checks and statistics
+- **Document Indexing**: Full-text indexing with bulk operations and mapping support
+- **Advanced Search**: Multi-field search with filters, sorting, highlighting, and aggregations
+- **Index Management**: Dynamic index creation and management with custom mappings
+- **Search Repository**: High-level search operations with domain model integration
+- **Health Monitoring**: Integrated cluster health monitoring and performance statistics
+- **Graceful Degradation**: Service continues to function when Elasticsearch is disabled
+
+### Configuration
+
+Enable Elasticsearch in your configuration:
+
+```yaml
+database:
+  elasticsearch:
+    enabled: true
+    hosts:
+      - "http://localhost:9200"
+    username: "elastic"
+    password: "your-password"
+    index_prefix: "myapp"
+    gzip: true
+    health_check: true
+```
+
+### Usage Examples
+
+**Document indexing:**
+```go
+// Index a document
+doc := &domain.SearchDocument{
+    ID:        "article-123",
+    IndexName: "articles",
+    Type:      domain.DocumentTypeArticle,
+    Title:     "Introduction to Search",
+    Content:   "Learn about search functionality...",
+    Tags:      []string{"search", "elasticsearch"},
+    Status:    domain.DocumentStatusPublished,
+}
+
+err := searchRepo.IndexDocument(ctx, doc)
+```
+
+**Advanced search:**
+```go
+// Build search query
+query := &domain.SearchQuery{
+    Query:      "search functionality",
+    Types:      []domain.DocumentType{domain.DocumentTypeArticle},
+    Status:     []domain.DocumentStatus{domain.DocumentStatusPublished},
+    Categories: []string{"technology"},
+    SortBy: []domain.SortField{
+        {Field: "_score", Order: domain.SortOrderDesc},
+    },
+    Pagination: domain.Pagination{Offset: 0, Limit: 10},
+    Highlight:  true,
+}
+
+result, err := searchRepo.SearchDocuments(ctx, query)
+
+// Process results
+for _, doc := range result.Documents {
+    fmt.Printf("Found: %s (score: %.2f)\n", doc.Title, doc.Score)
+}
+```
+
+**Bulk operations:**
+```go
+// Bulk index multiple documents
+docs := []*domain.SearchDocument{doc1, doc2, doc3}
+result, err := searchRepo.BulkIndexDocuments(ctx, docs)
+
+fmt.Printf("Indexed %d documents, %d failed", 
+           result.Successful, result.Failed)
+```
+
+See [docs/elasticsearch.md](docs/elasticsearch.md) for complete documentation.
+
 ## REST API Integration
 
 The template includes a comprehensive REST API with the following features:
@@ -366,4 +450,8 @@ For detailed API documentation, see [docs/rest-api.md](docs/rest-api.md) and [do
 - [Configuration Guide](docs/configuration.md)
 - [REST API Documentation](docs/rest-api.md)
 - [API Versioning Strategy](docs/api-versioning.md)
+- [GraphQL Documentation](docs/graphql.md)
+- [Redis Integration](docs/redis.md)
+- [ClickHouse Analytics](docs/clickhouse.md)
+- [Elasticsearch Search](docs/elasticsearch.md)
 - [OpenAPI Specification](api/rest/openapi/v1/service.yaml)

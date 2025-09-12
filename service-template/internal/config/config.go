@@ -100,9 +100,10 @@ type GraphQLSubscriptionsConfig struct {
 }
 
 type DatabaseConfig struct {
-	PostgreSQL PostgreSQLConfig `mapstructure:"postgresql"`
-	Redis      RedisConfig      `mapstructure:"redis"`
-	ClickHouse ClickHouseConfig `mapstructure:"clickhouse"`
+	PostgreSQL    PostgreSQLConfig    `mapstructure:"postgresql"`
+	Redis         RedisConfig         `mapstructure:"redis"`
+	ClickHouse    ClickHouseConfig    `mapstructure:"clickhouse"`
+	Elasticsearch ElasticsearchConfig `mapstructure:"elasticsearch"`
 }
 
 type PostgreSQLConfig struct {
@@ -170,6 +171,30 @@ type ClickHouseConfig struct {
 	WriteTimeout    string `mapstructure:"write_timeout"`
 	QueryTimeout    string `mapstructure:"query_timeout"`
 	HealthCheck     bool   `mapstructure:"health_check"`
+}
+
+// ElasticsearchConfig configures Elasticsearch connection settings for search
+type ElasticsearchConfig struct {
+	Enabled         bool     `mapstructure:"enabled"`
+	Hosts           []string `mapstructure:"hosts"`
+	Username        string   `mapstructure:"username"`
+	Password        string   `mapstructure:"password"`
+	CloudID         string   `mapstructure:"cloud_id"`
+	APIKey          string   `mapstructure:"api_key"`
+	Certificate     string   `mapstructure:"certificate"`
+	CertificateKey  string   `mapstructure:"certificate_key"`
+	CACertificate   string   `mapstructure:"ca_certificate"`
+	SkipVerify      bool     `mapstructure:"skip_verify"`
+	MaxRetries      int      `mapstructure:"max_retries"`
+	RetryBackoff    string   `mapstructure:"retry_backoff"`
+	MaxRetryBackoff string   `mapstructure:"max_retry_backoff"`
+	Timeout         string   `mapstructure:"timeout"`
+	KeepAlive       string   `mapstructure:"keep_alive"`
+	MaxIdleConns    int      `mapstructure:"max_idle_conns"`
+	HealthCheck     bool     `mapstructure:"health_check"`
+	IndexPrefix     string   `mapstructure:"index_prefix"`
+	Sniff           bool     `mapstructure:"sniff"`
+	Gzip            bool     `mapstructure:"gzip"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -293,6 +318,28 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("database.clickhouse.write_timeout")
 	_ = v.BindEnv("database.clickhouse.query_timeout")
 	_ = v.BindEnv("database.clickhouse.health_check")
+
+	// Elasticsearch environment variable bindings
+	_ = v.BindEnv("database.elasticsearch.enabled")
+	_ = v.BindEnv("database.elasticsearch.hosts")
+	_ = v.BindEnv("database.elasticsearch.username")
+	_ = v.BindEnv("database.elasticsearch.password")
+	_ = v.BindEnv("database.elasticsearch.cloud_id")
+	_ = v.BindEnv("database.elasticsearch.api_key")
+	_ = v.BindEnv("database.elasticsearch.certificate")
+	_ = v.BindEnv("database.elasticsearch.certificate_key")
+	_ = v.BindEnv("database.elasticsearch.ca_certificate")
+	_ = v.BindEnv("database.elasticsearch.skip_verify")
+	_ = v.BindEnv("database.elasticsearch.max_retries")
+	_ = v.BindEnv("database.elasticsearch.retry_backoff")
+	_ = v.BindEnv("database.elasticsearch.max_retry_backoff")
+	_ = v.BindEnv("database.elasticsearch.timeout")
+	_ = v.BindEnv("database.elasticsearch.keep_alive")
+	_ = v.BindEnv("database.elasticsearch.max_idle_conns")
+	_ = v.BindEnv("database.elasticsearch.health_check")
+	_ = v.BindEnv("database.elasticsearch.index_prefix")
+	_ = v.BindEnv("database.elasticsearch.sniff")
+	_ = v.BindEnv("database.elasticsearch.gzip")
 
 	setDefaults(v)
 
@@ -448,6 +495,28 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("database.clickhouse.write_timeout", "30s")
 	v.SetDefault("database.clickhouse.query_timeout", "60s")
 	v.SetDefault("database.clickhouse.health_check", true)
+
+	// Set Elasticsearch defaults
+	v.SetDefault("database.elasticsearch.enabled", false)
+	v.SetDefault("database.elasticsearch.hosts", []string{"http://localhost:9200"})
+	v.SetDefault("database.elasticsearch.username", "")
+	v.SetDefault("database.elasticsearch.password", "")
+	v.SetDefault("database.elasticsearch.cloud_id", "")
+	v.SetDefault("database.elasticsearch.api_key", "")
+	v.SetDefault("database.elasticsearch.certificate", "")
+	v.SetDefault("database.elasticsearch.certificate_key", "")
+	v.SetDefault("database.elasticsearch.ca_certificate", "")
+	v.SetDefault("database.elasticsearch.skip_verify", true)
+	v.SetDefault("database.elasticsearch.max_retries", 3)
+	v.SetDefault("database.elasticsearch.retry_backoff", "100ms")
+	v.SetDefault("database.elasticsearch.max_retry_backoff", "30s")
+	v.SetDefault("database.elasticsearch.timeout", "30s")
+	v.SetDefault("database.elasticsearch.keep_alive", "30s")
+	v.SetDefault("database.elasticsearch.max_idle_conns", 10)
+	v.SetDefault("database.elasticsearch.health_check", true)
+	v.SetDefault("database.elasticsearch.index_prefix", "cloudlab")
+	v.SetDefault("database.elasticsearch.sniff", false)
+	v.SetDefault("database.elasticsearch.gzip", true)
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -601,6 +670,27 @@ func validateConfig(cfg *Config) error {
 		}
 		if _, ok := validCompressions[cfg.Database.ClickHouse.Compression]; !ok {
 			return errors.New("database.clickhouse.compression must be one of: none, lz4, zstd, gzip, deflate, br")
+		}
+	}
+
+	// Validate Elasticsearch configuration
+	if cfg.Database.Elasticsearch.Enabled {
+		if len(cfg.Database.Elasticsearch.Hosts) == 0 {
+			return errors.New("database.elasticsearch.hosts must not be empty when Elasticsearch is enabled")
+		}
+		for i, host := range cfg.Database.Elasticsearch.Hosts {
+			if strings.TrimSpace(host) == "" {
+				return fmt.Errorf("database.elasticsearch.hosts[%d] must not be empty", i)
+			}
+		}
+		if cfg.Database.Elasticsearch.MaxRetries < 0 {
+			return errors.New("database.elasticsearch.max_retries must be non-negative")
+		}
+		if cfg.Database.Elasticsearch.MaxIdleConns < 0 {
+			return errors.New("database.elasticsearch.max_idle_conns must be non-negative")
+		}
+		if strings.TrimSpace(cfg.Database.Elasticsearch.IndexPrefix) == "" {
+			return errors.New("database.elasticsearch.index_prefix must not be empty when Elasticsearch is enabled")
 		}
 	}
 

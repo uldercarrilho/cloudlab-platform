@@ -11,12 +11,13 @@ import (
 
 // Manager coordinates database connections and migrations
 type Manager struct {
-	PostgreSQL *PostgreSQLManager
-	Redis      *RedisManager
-	ClickHouse *ClickHouseManager
-	Migrations *MigrationManager
-	config     *config.DatabaseConfig
-	logger     *logrus.Logger
+	PostgreSQL    *PostgreSQLManager
+	Redis         *RedisManager
+	ClickHouse    *ClickHouseManager
+	Elasticsearch *ElasticsearchManager
+	Migrations    *MigrationManager
+	config        *config.DatabaseConfig
+	logger        *logrus.Logger
 }
 
 // NewManager creates a new database manager
@@ -96,6 +97,28 @@ func NewManager(cfg *config.DatabaseConfig, logger *logrus.Logger) (*Manager, er
 		manager.ClickHouse = clickhouse
 	}
 
+	// Initialize Elasticsearch connection if enabled
+	if cfg.Elasticsearch.Enabled {
+		elasticsearch, err := NewElasticsearchManager(&cfg.Elasticsearch, logger)
+		if err != nil {
+			// Clean up existing connections on error
+			if manager.PostgreSQL != nil {
+				manager.PostgreSQL.Close()
+			}
+			if manager.Migrations != nil {
+				_ = manager.Migrations.Close()
+			}
+			if manager.Redis != nil {
+				_ = manager.Redis.Close()
+			}
+			if manager.ClickHouse != nil {
+				_ = manager.ClickHouse.Close()
+			}
+			return nil, fmt.Errorf("initialize Elasticsearch: %w", err)
+		}
+		manager.Elasticsearch = elasticsearch
+	}
+
 	return manager, nil
 }
 
@@ -132,6 +155,12 @@ func (m *Manager) Health(ctx context.Context) error {
 		}
 	}
 
+	if m.Elasticsearch != nil && m.Elasticsearch.IsEnabled() {
+		if err := m.Elasticsearch.HealthCheck(ctx); err != nil {
+			return fmt.Errorf("Elasticsearch health check failed: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -158,6 +187,12 @@ func (m *Manager) Close() error {
 	if m.ClickHouse != nil {
 		if err := m.ClickHouse.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("close ClickHouse: %w", err))
+		}
+	}
+
+	if m.Elasticsearch != nil {
+		if err := m.Elasticsearch.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("close Elasticsearch: %w", err))
 		}
 	}
 
@@ -248,4 +283,18 @@ func (m *Manager) GetClickHouseStats() map[string]interface{} {
 	}
 
 	return m.ClickHouse.Stats()
+}
+
+// IsElasticsearchEnabled returns whether Elasticsearch is enabled
+func (m *Manager) IsElasticsearchEnabled() bool {
+	return m.config.Elasticsearch.Enabled
+}
+
+// GetElasticsearchStats returns Elasticsearch connection statistics
+func (m *Manager) GetElasticsearchStats() map[string]interface{} {
+	if m.Elasticsearch == nil || !m.Elasticsearch.IsEnabled() {
+		return map[string]interface{}{"enabled": false}
+	}
+
+	return m.Elasticsearch.Stats()
 }
