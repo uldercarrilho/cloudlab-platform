@@ -194,6 +194,64 @@ Access the GraphQL playground at `/playground` (or configured path) for interact
 
 For detailed GraphQL usage, see [GraphQL Documentation](docs/graphql.md).
 
+## Redis Integration
+
+The template includes comprehensive Redis integration for caching and session management.
+
+### Features
+
+- **Connection Management**: Robust connection pooling with health checks and statistics
+- **Caching Interface**: Clean abstraction with namespace support and batch operations  
+- **Session Management**: Complete session handling with security features and expiration
+- **Health Monitoring**: Integrated health checks with connection pool statistics
+- **No-Op Fallback**: Graceful degradation when Redis is unavailable
+
+### Configuration
+
+Enable Redis in your configuration:
+
+```yaml
+database:
+  redis:
+    enabled: true
+    host: localhost
+    port: 6379
+    password: "your-password"
+    pool_size: 10
+    health_check: true
+```
+
+### Usage Examples
+
+**Basic caching:**
+```go
+// Create cache with namespace
+cache := cache.NewRedisCache(dbManager.Redis, logger).WithNamespace("users")
+
+// Set with expiration
+err := cache.Set(ctx, "profile:123", userProfile, time.Hour)
+
+// Get value
+var profile UserProfile
+err := cache.Get(ctx, "profile:123", &profile)
+```
+
+**Session management:**
+```go
+// Create session manager
+sessions := session.NewManager(cache, logger)
+
+// Create user session
+sess, err := sessions.Create(ctx, userID, clientIP, userAgent)
+
+// Update session data
+err = sessions.Update(ctx, sess.ID, map[string]interface{}{
+    "permissions": []string{"read", "write"},
+})
+```
+
+See [docs/redis.md](docs/redis.md) for complete documentation.
+
 ## REST API Integration
 
 The template includes a comprehensive REST API with the following features:

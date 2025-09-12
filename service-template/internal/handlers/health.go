@@ -116,8 +116,48 @@ func Readiness(c *gin.Context) {
 				httpStatus = http.StatusServiceUnavailable
 			}
 		}
+
+		// Add Redis status if enabled
+		if healthDeps.DatabaseManager.IsRedisEnabled() {
+			stats := healthDeps.DatabaseManager.GetRedisStats()
+			if enabled, ok := stats["enabled"].(bool); ok && enabled {
+				// Redis health is already checked in database health check above
+				// Just add connection statistics
+				if totalConns, ok := stats["total_conns"].(uint32); ok {
+					checks["redis_connections"] = fmt.Sprintf("total: %d", totalConns)
+				}
+				if hits, ok := stats["hits"].(uint32); ok {
+					if misses, ok := stats["misses"].(uint32); ok {
+						if hits+misses > 0 {
+							hitRatio := float64(hits) / float64(hits+misses) * 100
+							checks["redis_cache"] = fmt.Sprintf("hit_ratio: %.1f%%", hitRatio)
+						}
+					}
+				}
+			}
+		}
 	} else {
 		checks["database"] = "disabled"
+
+		// Check Redis independently if database is disabled but Redis is enabled
+		if healthDeps.DatabaseManager.IsRedisEnabled() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			if err := healthDeps.DatabaseManager.Health(ctx); err != nil {
+				status = "not_ready"
+				httpStatus = http.StatusServiceUnavailable
+				checks["redis"] = "failed: " + err.Error()
+			} else {
+				checks["redis"] = "ok"
+				stats := healthDeps.DatabaseManager.GetRedisStats()
+				if enabled, ok := stats["enabled"].(bool); ok && enabled {
+					if totalConns, ok := stats["total_conns"].(uint32); ok {
+						checks["redis_connections"] = fmt.Sprintf("total: %d", totalConns)
+					}
+				}
+			}
+		}
 	}
 
 	response := HealthStatus{

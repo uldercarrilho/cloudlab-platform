@@ -101,6 +101,7 @@ type GraphQLSubscriptionsConfig struct {
 
 type DatabaseConfig struct {
 	PostgreSQL PostgreSQLConfig `mapstructure:"postgresql"`
+	Redis      RedisConfig      `mapstructure:"redis"`
 }
 
 type PostgreSQLConfig struct {
@@ -125,6 +126,28 @@ type DatabaseMigrationsConfig struct {
 	Path      string `mapstructure:"path"`
 	Table     string `mapstructure:"table"`
 	AutoApply bool   `mapstructure:"auto_apply"`
+}
+
+// RedisConfig configures Redis connection settings for caching and sessions
+type RedisConfig struct {
+	Enabled         bool   `mapstructure:"enabled"`
+	Host            string `mapstructure:"host"`
+	Port            int    `mapstructure:"port"`
+	Password        string `mapstructure:"password"`
+	Database        int    `mapstructure:"database"`
+	MaxRetries      int    `mapstructure:"max_retries"`
+	MinRetryBackoff string `mapstructure:"min_retry_backoff"`
+	MaxRetryBackoff string `mapstructure:"max_retry_backoff"`
+	DialTimeout     string `mapstructure:"dial_timeout"`
+	ReadTimeout     string `mapstructure:"read_timeout"`
+	WriteTimeout    string `mapstructure:"write_timeout"`
+	PoolSize        int    `mapstructure:"pool_size"`
+	MinIdleConns    int    `mapstructure:"min_idle_conns"`
+	MaxIdleConns    int    `mapstructure:"max_idle_conns"`
+	ConnMaxIdleTime string `mapstructure:"conn_max_idle_time"`
+	ConnMaxLifetime string `mapstructure:"conn_max_lifetime"`
+	HealthCheck     bool   `mapstructure:"health_check"`
+	TLS             bool   `mapstructure:"tls"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -211,6 +234,25 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("database.postgresql.migrations.path")
 	_ = v.BindEnv("database.postgresql.migrations.table")
 	_ = v.BindEnv("database.postgresql.migrations.auto_apply")
+	// Redis configuration
+	_ = v.BindEnv("database.redis.enabled")
+	_ = v.BindEnv("database.redis.host")
+	_ = v.BindEnv("database.redis.port")
+	_ = v.BindEnv("database.redis.password")
+	_ = v.BindEnv("database.redis.database")
+	_ = v.BindEnv("database.redis.max_retries")
+	_ = v.BindEnv("database.redis.min_retry_backoff")
+	_ = v.BindEnv("database.redis.max_retry_backoff")
+	_ = v.BindEnv("database.redis.dial_timeout")
+	_ = v.BindEnv("database.redis.read_timeout")
+	_ = v.BindEnv("database.redis.write_timeout")
+	_ = v.BindEnv("database.redis.pool_size")
+	_ = v.BindEnv("database.redis.min_idle_conns")
+	_ = v.BindEnv("database.redis.max_idle_conns")
+	_ = v.BindEnv("database.redis.conn_max_idle_time")
+	_ = v.BindEnv("database.redis.conn_max_lifetime")
+	_ = v.BindEnv("database.redis.health_check")
+	_ = v.BindEnv("database.redis.tls")
 
 	setDefaults(v)
 
@@ -329,6 +371,25 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("database.postgresql.migrations.path", "./migrations")
 	v.SetDefault("database.postgresql.migrations.table", "schema_migrations")
 	v.SetDefault("database.postgresql.migrations.auto_apply", false)
+	// Redis defaults
+	v.SetDefault("database.redis.enabled", false)
+	v.SetDefault("database.redis.host", "localhost")
+	v.SetDefault("database.redis.port", 6379)
+	v.SetDefault("database.redis.password", "")
+	v.SetDefault("database.redis.database", 0)
+	v.SetDefault("database.redis.max_retries", 3)
+	v.SetDefault("database.redis.min_retry_backoff", "8ms")
+	v.SetDefault("database.redis.max_retry_backoff", "512ms")
+	v.SetDefault("database.redis.dial_timeout", "5s")
+	v.SetDefault("database.redis.read_timeout", "3s")
+	v.SetDefault("database.redis.write_timeout", "3s")
+	v.SetDefault("database.redis.pool_size", 10)
+	v.SetDefault("database.redis.min_idle_conns", 5)
+	v.SetDefault("database.redis.max_idle_conns", 10)
+	v.SetDefault("database.redis.conn_max_idle_time", "30m")
+	v.SetDefault("database.redis.conn_max_lifetime", "1h")
+	v.SetDefault("database.redis.health_check", true)
+	v.SetDefault("database.redis.tls", false)
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {

@@ -12,6 +12,7 @@ import (
 // Manager coordinates database connections and migrations
 type Manager struct {
 	PostgreSQL *PostgreSQLManager
+	Redis      *RedisManager
 	Migrations *MigrationManager
 	config     *config.DatabaseConfig
 	logger     *logrus.Logger
@@ -59,6 +60,22 @@ func NewManager(cfg *config.DatabaseConfig, logger *logrus.Logger) (*Manager, er
 		}
 	}
 
+	// Initialize Redis connection if enabled
+	if cfg.Redis.Enabled {
+		redis, err := NewRedisManager(&cfg.Redis, logger)
+		if err != nil {
+			// Clean up existing connections on error
+			if manager.PostgreSQL != nil {
+				manager.PostgreSQL.Close()
+			}
+			if manager.Migrations != nil {
+				_ = manager.Migrations.Close()
+			}
+			return nil, fmt.Errorf("initialize Redis: %w", err)
+		}
+		manager.Redis = redis
+	}
+
 	return manager, nil
 }
 
@@ -83,6 +100,12 @@ func (m *Manager) Health(ctx context.Context) error {
 		}
 	}
 
+	if m.Redis != nil && m.Redis.IsEnabled() {
+		if err := m.Redis.HealthCheck(ctx); err != nil {
+			return fmt.Errorf("Redis health check failed: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -98,6 +121,12 @@ func (m *Manager) Close() error {
 
 	if m.PostgreSQL != nil {
 		m.PostgreSQL.Close()
+	}
+
+	if m.Redis != nil {
+		if err := m.Redis.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("close Redis: %w", err))
+		}
 	}
 
 	if len(errs) > 0 {
@@ -159,4 +188,18 @@ func (m *Manager) GetMigrationStatus() (map[string]interface{}, error) {
 		"version": version,
 		"dirty":   dirty,
 	}, nil
+}
+
+// IsRedisEnabled returns whether Redis is enabled
+func (m *Manager) IsRedisEnabled() bool {
+	return m.config.Redis.Enabled
+}
+
+// GetRedisStats returns Redis connection pool statistics
+func (m *Manager) GetRedisStats() map[string]interface{} {
+	if m.Redis == nil || !m.Redis.IsEnabled() {
+		return map[string]interface{}{"enabled": false}
+	}
+
+	return m.Redis.Stats()
 }

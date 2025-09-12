@@ -68,5 +68,24 @@ database:
       path: "./migrations"
       table: "schema_migrations"
       auto_apply: false
+  redis:
+    enabled: false
+    host: ${SERVICE_DATABASE_REDIS_HOST:-localhost}
+    port: ${SERVICE_DATABASE_REDIS_PORT:-6379}
+    password: ${SERVICE_DATABASE_REDIS_PASSWORD:-development}
+    database: ${SERVICE_DATABASE_REDIS_DATABASE:-0}
+    max_retries: 3
+    min_retry_backoff: "8ms"
+    max_retry_backoff: "512ms"
+    dial_timeout: "5s"
+    read_timeout: "3s"
+    write_timeout: "3s"
+    pool_size: 10
+    min_idle_conns: 5
+    max_idle_conns: 10
+    conn_max_idle_time: "30m"
+    conn_max_lifetime: "1h"
+    health_check: true
+    tls: false
 
 
