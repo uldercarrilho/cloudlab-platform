@@ -16,6 +16,7 @@ FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
 COPY --from=builder /out/app /app/app
 COPY --from=builder /src/configs /app/configs
+COPY --from=builder /src/migrations /app/migrations
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/app/app"]

@@ -14,11 +14,14 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/config"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/database"
 	healthv1 "github.com/uldercarrilho/cloudlab/platform/service-template/internal/genproto/health/v1"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/graphqlserver"
 	grpcimpl "github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpc"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpcserver"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/handlers"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/repositories"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/routes"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/services"
 )
@@ -58,6 +61,31 @@ func main() {
 		}
 	})
 
+	// Initialize database manager
+	dbManager, err := database.NewManager(&cfg.Database, log.StandardLogger())
+	if err != nil {
+		log.Fatalf("failed to initialize database: %v", err)
+	}
+	defer func() {
+		if err := dbManager.Close(); err != nil {
+			log.Errorf("failed to close database: %v", err)
+		}
+	}()
+
+	// Initialize repositories if database is enabled
+	var userRepository repositories.UserRepository
+	if dbManager.IsPostgreSQLEnabled() {
+		userRepository = repositories.NewUserRepository(dbManager.PostgreSQL.Pool(), log.StandardLogger())
+		log.Info("PostgreSQL user repository initialized")
+	}
+
+	// Initialize health dependencies
+	startTime := time.Now()
+	handlers.SetHealthDependencies(&handlers.HealthDependencies{
+		DatabaseManager: dbManager,
+		StartTime:       startTime,
+	})
+
 	if cfg.Server.Debug {
 		gin.SetMode(gin.DebugMode)
 	} else {
@@ -88,8 +116,17 @@ func main() {
 	// Setup GraphQL server if enabled
 	var graphqlServer *graphqlserver.Server
 	if cfg.GraphQL.Enabled {
-		// Create services
-		userService := services.NewMockUserService(log.StandardLogger())
+		// Create services - use database-backed service if available, otherwise use mock
+		var userService *services.MockUserService
+		if userRepository != nil {
+			// TODO: Replace with database-backed user service when implemented
+			// userService = services.NewUserService(userRepository, log.StandardLogger())
+			userService = services.NewMockUserService(log.StandardLogger())
+			log.Info("Using mock user service (database-backed service not yet implemented)")
+		} else {
+			userService = services.NewMockUserService(log.StandardLogger())
+			log.Info("Using mock user service (database disabled)")
+		}
 
 		// Create GraphQL server
 		var err error

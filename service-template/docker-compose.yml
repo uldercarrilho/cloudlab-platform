@@ -10,9 +10,22 @@ services:
       - SERVICE_LOG_LEVEL=info
       - SERVICE_GRPC_ENABLED=true
       - SERVICE_GRAPHQL_ENABLED=true
+      - SERVICE_DATABASE_POSTGRESQL_ENABLED=true
+      - SERVICE_DATABASE_POSTGRESQL_HOST=postgres
+      - SERVICE_DATABASE_POSTGRESQL_MIGRATIONS_AUTO_APPLY=true
+      - SERVICE_DATABASE_POSTGRESQL_MIGRATIONS_PATH=/app/migrations
     ports:
       - "8080:8080"
       - "9090:9090"
+    networks:
+      - cloudlab-database
+      - cloudlab-backend
     command: ["/app/app"]
+
+networks:
+  cloudlab-database:
+    external: true
+  cloudlab-backend:
+    external: true
 
 

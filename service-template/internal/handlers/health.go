@@ -1,16 +1,34 @@
 package handlers
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/database"
 )
 
 type HealthStatus struct {
 	Status    string            `json:"status"`
 	Checks    map[string]string `json:"checks,omitempty"`
 	Timestamp time.Time         `json:"timestamp"`
+	Uptime    string            `json:"uptime,omitempty"`
+}
+
+// HealthDependencies holds the dependencies needed for health checks
+type HealthDependencies struct {
+	DatabaseManager *database.Manager
+	StartTime       time.Time
+}
+
+var healthDeps *HealthDependencies
+
+// SetHealthDependencies sets the global health dependencies
+func SetHealthDependencies(deps *HealthDependencies) {
+	healthDeps = deps
 }
 
 // Startup returns ok when the service has finished initializing
@@ -42,7 +60,72 @@ func Liveness(c *gin.Context) {
 }
 
 // Readiness returns ok when the service is ready to accept traffic.
-// In the basic template, it mirrors liveness; future steps will add dependency checks.
+// Checks database connectivity and other dependencies.
 func Readiness(c *gin.Context) {
-	c.JSON(http.StatusOK, HealthStatus{Status: "ready", Timestamp: time.Now()})
+	status := "ready"
+	httpStatus := http.StatusOK
+	checks := make(map[string]string)
+
+	var uptime string
+	if healthDeps != nil {
+		uptime = time.Since(healthDeps.StartTime).String()
+	}
+
+	// Check database connectivity if enabled
+	if healthDeps != nil && healthDeps.DatabaseManager != nil {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer cancel()
+
+		if err := healthDeps.DatabaseManager.Health(ctx); err != nil {
+			status = "not_ready"
+			httpStatus = http.StatusServiceUnavailable
+			checks["database"] = "failed: " + err.Error()
+		} else {
+			checks["database"] = "ok"
+		}
+
+		// Add database statistics if PostgreSQL is enabled
+		if healthDeps.DatabaseManager.IsPostgreSQLEnabled() {
+			stats := healthDeps.DatabaseManager.GetPostgreSQLStats()
+			if enabled, ok := stats["enabled"].(bool); ok && enabled {
+				if totalConns, ok := stats["total_conns"].(int32); ok {
+					checks["database_connections"] = fmt.Sprintf("total: %d", totalConns)
+				}
+			}
+		}
+
+		// Add migration status if migrations are enabled
+		if healthDeps.DatabaseManager.IsMigrationsEnabled() {
+			if migrationStatus, err := healthDeps.DatabaseManager.GetMigrationStatus(); err == nil {
+				if enabled, ok := migrationStatus["enabled"].(bool); ok && enabled {
+					if version, ok := migrationStatus["version"].(uint); ok {
+						if dirty, ok := migrationStatus["dirty"].(bool); ok {
+							dirtyStatus := "clean"
+							if dirty {
+								dirtyStatus = "dirty"
+								status = "not_ready"
+								httpStatus = http.StatusServiceUnavailable
+							}
+							checks["migrations"] = fmt.Sprintf("version: %d (%s)", version, dirtyStatus)
+						}
+					}
+				}
+			} else {
+				checks["migrations"] = "failed: " + err.Error()
+				status = "not_ready"
+				httpStatus = http.StatusServiceUnavailable
+			}
+		}
+	} else {
+		checks["database"] = "disabled"
+	}
+
+	response := HealthStatus{
+		Status:    status,
+		Checks:    checks,
+		Timestamp: time.Now(),
+		Uptime:    uptime,
+	}
+
+	c.JSON(httpStatus, response)
 }

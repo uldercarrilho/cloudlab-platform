@@ -48,4 +48,25 @@ graphql:
     enabled: false
     path: "/subscriptions"
 
+database:
+  postgresql:
+    enabled: false
+    host: ${SERVICE_DATABASE_POSTGRESQL_HOST:-localhost}
+    port: ${SERVICE_DATABASE_POSTGRESQL_PORT:-5432}
+    database: ${SERVICE_DATABASE_POSTGRESQL_DATABASE:-cloudlab}
+    username: ${SERVICE_DATABASE_POSTGRESQL_USERNAME:-cloudlab}
+    password: ${SERVICE_DATABASE_POSTGRESQL_PASSWORD:-development}
+    ssl_mode: ${SERVICE_DATABASE_POSTGRESQL_SSL_MODE:-disable}
+    max_conns: 25
+    min_conns: 5
+    max_conn_life: "1h"
+    max_conn_idle: "15m"
+    health_check: true
+    query_timeout: "30s"
+    migrations:
+      enabled: true
+      path: "./migrations"
+      table: "schema_migrations"
+      auto_apply: false
+
 

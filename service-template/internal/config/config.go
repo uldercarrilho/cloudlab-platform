@@ -15,11 +15,12 @@ import (
 )
 
 type Config struct {
-	Server  ServerConfig  `mapstructure:"server"`
-	Log     LogConfig     `mapstructure:"log"`
-	GRPC    GrpcConfig    `mapstructure:"grpc"`
-	API     APIConfig     `mapstructure:"api"`
-	GraphQL GraphQLConfig `mapstructure:"graphql"`
+	Server   ServerConfig   `mapstructure:"server"`
+	Log      LogConfig      `mapstructure:"log"`
+	GRPC     GrpcConfig     `mapstructure:"grpc"`
+	API      APIConfig      `mapstructure:"api"`
+	GraphQL  GraphQLConfig  `mapstructure:"graphql"`
+	Database DatabaseConfig `mapstructure:"database"`
 }
 
 type ServerConfig struct {
@@ -98,6 +99,34 @@ type GraphQLSubscriptionsConfig struct {
 	Path    string `mapstructure:"path"`
 }
 
+type DatabaseConfig struct {
+	PostgreSQL PostgreSQLConfig `mapstructure:"postgresql"`
+}
+
+type PostgreSQLConfig struct {
+	Enabled      bool                     `mapstructure:"enabled"`
+	Host         string                   `mapstructure:"host"`
+	Port         int                      `mapstructure:"port"`
+	Database     string                   `mapstructure:"database"`
+	Username     string                   `mapstructure:"username"`
+	Password     string                   `mapstructure:"password"`
+	SSLMode      string                   `mapstructure:"ssl_mode"`
+	MaxConns     int                      `mapstructure:"max_conns"`
+	MinConns     int                      `mapstructure:"min_conns"`
+	MaxConnLife  string                   `mapstructure:"max_conn_life"`
+	MaxConnIdle  string                   `mapstructure:"max_conn_idle"`
+	HealthCheck  bool                     `mapstructure:"health_check"`
+	QueryTimeout string                   `mapstructure:"query_timeout"`
+	Migrations   DatabaseMigrationsConfig `mapstructure:"migrations"`
+}
+
+type DatabaseMigrationsConfig struct {
+	Enabled   bool   `mapstructure:"enabled"`
+	Path      string `mapstructure:"path"`
+	Table     string `mapstructure:"table"`
+	AutoApply bool   `mapstructure:"auto_apply"`
+}
+
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
 type Manager struct {
 	v           *viper.Viper
@@ -164,6 +193,24 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("graphql.complexity.default_cost")
 	_ = v.BindEnv("graphql.subscriptions.enabled")
 	_ = v.BindEnv("graphql.subscriptions.path")
+	// Database configuration
+	_ = v.BindEnv("database.postgresql.enabled")
+	_ = v.BindEnv("database.postgresql.host")
+	_ = v.BindEnv("database.postgresql.port")
+	_ = v.BindEnv("database.postgresql.database")
+	_ = v.BindEnv("database.postgresql.username")
+	_ = v.BindEnv("database.postgresql.password")
+	_ = v.BindEnv("database.postgresql.ssl_mode")
+	_ = v.BindEnv("database.postgresql.max_conns")
+	_ = v.BindEnv("database.postgresql.min_conns")
+	_ = v.BindEnv("database.postgresql.max_conn_life")
+	_ = v.BindEnv("database.postgresql.max_conn_idle")
+	_ = v.BindEnv("database.postgresql.health_check")
+	_ = v.BindEnv("database.postgresql.query_timeout")
+	_ = v.BindEnv("database.postgresql.migrations.enabled")
+	_ = v.BindEnv("database.postgresql.migrations.path")
+	_ = v.BindEnv("database.postgresql.migrations.table")
+	_ = v.BindEnv("database.postgresql.migrations.auto_apply")
 
 	setDefaults(v)
 
@@ -264,6 +311,24 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("graphql.complexity.default_cost", 1)
 	v.SetDefault("graphql.subscriptions.enabled", false)
 	v.SetDefault("graphql.subscriptions.path", "/subscriptions")
+	// Database defaults
+	v.SetDefault("database.postgresql.enabled", false)
+	v.SetDefault("database.postgresql.host", "localhost")
+	v.SetDefault("database.postgresql.port", 5432)
+	v.SetDefault("database.postgresql.database", "cloudlab")
+	v.SetDefault("database.postgresql.username", "cloudlab")
+	v.SetDefault("database.postgresql.password", "development")
+	v.SetDefault("database.postgresql.ssl_mode", "disable")
+	v.SetDefault("database.postgresql.max_conns", 25)
+	v.SetDefault("database.postgresql.min_conns", 5)
+	v.SetDefault("database.postgresql.max_conn_life", "1h")
+	v.SetDefault("database.postgresql.max_conn_idle", "15m")
+	v.SetDefault("database.postgresql.health_check", true)
+	v.SetDefault("database.postgresql.query_timeout", "30s")
+	v.SetDefault("database.postgresql.migrations.enabled", true)
+	v.SetDefault("database.postgresql.migrations.path", "./migrations")
+	v.SetDefault("database.postgresql.migrations.table", "schema_migrations")
+	v.SetDefault("database.postgresql.migrations.auto_apply", false)
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -347,6 +412,45 @@ func validateConfig(cfg *Config) error {
 		}
 		if cfg.GraphQL.Subscriptions.Enabled && strings.TrimSpace(cfg.GraphQL.Subscriptions.Path) == "" {
 			return errors.New("graphql.subscriptions.path must not be empty when subscriptions are enabled")
+		}
+	}
+
+	// Validate Database configuration
+	if cfg.Database.PostgreSQL.Enabled {
+		if strings.TrimSpace(cfg.Database.PostgreSQL.Host) == "" {
+			return errors.New("database.postgresql.host must not be empty when PostgreSQL is enabled")
+		}
+		if cfg.Database.PostgreSQL.Port <= 0 || cfg.Database.PostgreSQL.Port > 65535 {
+			return errors.New("database.postgresql.port must be between 1 and 65535")
+		}
+		if strings.TrimSpace(cfg.Database.PostgreSQL.Database) == "" {
+			return errors.New("database.postgresql.database must not be empty when PostgreSQL is enabled")
+		}
+		if strings.TrimSpace(cfg.Database.PostgreSQL.Username) == "" {
+			return errors.New("database.postgresql.username must not be empty when PostgreSQL is enabled")
+		}
+		if cfg.Database.PostgreSQL.MaxConns <= 0 {
+			return errors.New("database.postgresql.max_conns must be positive")
+		}
+		if cfg.Database.PostgreSQL.MinConns < 0 {
+			return errors.New("database.postgresql.min_conns must be non-negative")
+		}
+		if cfg.Database.PostgreSQL.MinConns > cfg.Database.PostgreSQL.MaxConns {
+			return errors.New("database.postgresql.min_conns must not exceed max_conns")
+		}
+		validSSLModes := map[string]struct{}{
+			"disable": {}, "allow": {}, "prefer": {}, "require": {}, "verify-ca": {}, "verify-full": {},
+		}
+		if _, ok := validSSLModes[cfg.Database.PostgreSQL.SSLMode]; !ok {
+			return errors.New("database.postgresql.ssl_mode must be one of: disable, allow, prefer, require, verify-ca, verify-full")
+		}
+		if cfg.Database.PostgreSQL.Migrations.Enabled {
+			if strings.TrimSpace(cfg.Database.PostgreSQL.Migrations.Path) == "" {
+				return errors.New("database.postgresql.migrations.path must not be empty when migrations are enabled")
+			}
+			if strings.TrimSpace(cfg.Database.PostgreSQL.Migrations.Table) == "" {
+				return errors.New("database.postgresql.migrations.table must not be empty when migrations are enabled")
+			}
 		}
 	}
 
