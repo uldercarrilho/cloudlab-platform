@@ -13,6 +13,7 @@ import (
 type Manager struct {
 	PostgreSQL *PostgreSQLManager
 	Redis      *RedisManager
+	ClickHouse *ClickHouseManager
 	Migrations *MigrationManager
 	config     *config.DatabaseConfig
 	logger     *logrus.Logger
@@ -76,6 +77,25 @@ func NewManager(cfg *config.DatabaseConfig, logger *logrus.Logger) (*Manager, er
 		manager.Redis = redis
 	}
 
+	// Initialize ClickHouse connection if enabled
+	if cfg.ClickHouse.Enabled {
+		clickhouse, err := NewClickHouseManager(&cfg.ClickHouse, logger)
+		if err != nil {
+			// Clean up existing connections on error
+			if manager.PostgreSQL != nil {
+				manager.PostgreSQL.Close()
+			}
+			if manager.Migrations != nil {
+				_ = manager.Migrations.Close()
+			}
+			if manager.Redis != nil {
+				_ = manager.Redis.Close()
+			}
+			return nil, fmt.Errorf("initialize ClickHouse: %w", err)
+		}
+		manager.ClickHouse = clickhouse
+	}
+
 	return manager, nil
 }
 
@@ -106,6 +126,12 @@ func (m *Manager) Health(ctx context.Context) error {
 		}
 	}
 
+	if m.ClickHouse != nil && m.ClickHouse.IsEnabled() {
+		if err := m.ClickHouse.HealthCheck(ctx); err != nil {
+			return fmt.Errorf("ClickHouse health check failed: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -126,6 +152,12 @@ func (m *Manager) Close() error {
 	if m.Redis != nil {
 		if err := m.Redis.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("close Redis: %w", err))
+		}
+	}
+
+	if m.ClickHouse != nil {
+		if err := m.ClickHouse.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("close ClickHouse: %w", err))
 		}
 	}
 
@@ -202,4 +234,18 @@ func (m *Manager) GetRedisStats() map[string]interface{} {
 	}
 
 	return m.Redis.Stats()
+}
+
+// IsClickHouseEnabled returns whether ClickHouse is enabled
+func (m *Manager) IsClickHouseEnabled() bool {
+	return m.config.ClickHouse.Enabled
+}
+
+// GetClickHouseStats returns ClickHouse connection statistics
+func (m *Manager) GetClickHouseStats() map[string]interface{} {
+	if m.ClickHouse == nil || !m.ClickHouse.IsEnabled() {
+		return map[string]interface{}{"enabled": false}
+	}
+
+	return m.ClickHouse.Stats()
 }

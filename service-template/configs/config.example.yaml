@@ -87,5 +87,23 @@ database:
     conn_max_lifetime: "1h"
     health_check: true
     tls: false
+  clickhouse:
+    enabled: false
+    host: ${SERVICE_DATABASE_CLICKHOUSE_HOST:-localhost}
+    port: ${SERVICE_DATABASE_CLICKHOUSE_PORT:-8123}
+    database: ${SERVICE_DATABASE_CLICKHOUSE_DATABASE:-default}
+    username: ${SERVICE_DATABASE_CLICKHOUSE_USERNAME:-default}
+    password: ${SERVICE_DATABASE_CLICKHOUSE_PASSWORD:-}
+    secure: ${SERVICE_DATABASE_CLICKHOUSE_SECURE:-false}
+    skip_verify: ${SERVICE_DATABASE_CLICKHOUSE_SKIP_VERIFY:-true}
+    compression: ${SERVICE_DATABASE_CLICKHOUSE_COMPRESSION:-lz4}
+    max_open_conns: 25
+    max_idle_conns: 5
+    conn_max_lifetime: "1h"
+    dial_timeout: "10s"
+    read_timeout: "30s"
+    write_timeout: "30s"
+    query_timeout: "60s"
+    health_check: true
 
 

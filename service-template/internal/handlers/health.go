@@ -136,6 +136,28 @@ func Readiness(c *gin.Context) {
 				}
 			}
 		}
+
+		// Add ClickHouse status if enabled
+		if healthDeps.DatabaseManager.IsClickHouseEnabled() {
+			stats := healthDeps.DatabaseManager.GetClickHouseStats()
+			if enabled, ok := stats["enabled"].(bool); ok && enabled {
+				// ClickHouse health is already checked in database health check above
+				// Just add connection statistics
+				if baseURL, ok := stats["base_url"].(string); ok {
+					checks["clickhouse_endpoint"] = baseURL
+				}
+				if database, ok := stats["database"].(string); ok {
+					checks["clickhouse_database"] = database
+				}
+				if secure, ok := stats["secure"].(bool); ok {
+					secureStatus := "http"
+					if secure {
+						secureStatus = "https"
+					}
+					checks["clickhouse_protocol"] = secureStatus
+				}
+			}
+		}
 	} else {
 		checks["database"] = "disabled"
 
@@ -154,6 +176,26 @@ func Readiness(c *gin.Context) {
 				if enabled, ok := stats["enabled"].(bool); ok && enabled {
 					if totalConns, ok := stats["total_conns"].(uint32); ok {
 						checks["redis_connections"] = fmt.Sprintf("total: %d", totalConns)
+					}
+				}
+			}
+		}
+
+		// Check ClickHouse independently if database is disabled but ClickHouse is enabled
+		if healthDeps.DatabaseManager.IsClickHouseEnabled() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			if err := healthDeps.DatabaseManager.Health(ctx); err != nil {
+				status = "not_ready"
+				httpStatus = http.StatusServiceUnavailable
+				checks["clickhouse"] = "failed: " + err.Error()
+			} else {
+				checks["clickhouse"] = "ok"
+				stats := healthDeps.DatabaseManager.GetClickHouseStats()
+				if enabled, ok := stats["enabled"].(bool); ok && enabled {
+					if baseURL, ok := stats["base_url"].(string); ok {
+						checks["clickhouse_endpoint"] = baseURL
 					}
 				}
 			}

@@ -102,6 +102,7 @@ type GraphQLSubscriptionsConfig struct {
 type DatabaseConfig struct {
 	PostgreSQL PostgreSQLConfig `mapstructure:"postgresql"`
 	Redis      RedisConfig      `mapstructure:"redis"`
+	ClickHouse ClickHouseConfig `mapstructure:"clickhouse"`
 }
 
 type PostgreSQLConfig struct {
@@ -148,6 +149,27 @@ type RedisConfig struct {
 	ConnMaxLifetime string `mapstructure:"conn_max_lifetime"`
 	HealthCheck     bool   `mapstructure:"health_check"`
 	TLS             bool   `mapstructure:"tls"`
+}
+
+// ClickHouseConfig configures ClickHouse connection settings for analytics
+type ClickHouseConfig struct {
+	Enabled         bool   `mapstructure:"enabled"`
+	Host            string `mapstructure:"host"`
+	Port            int    `mapstructure:"port"`
+	Database        string `mapstructure:"database"`
+	Username        string `mapstructure:"username"`
+	Password        string `mapstructure:"password"`
+	Secure          bool   `mapstructure:"secure"`
+	SkipVerify      bool   `mapstructure:"skip_verify"`
+	Compression     string `mapstructure:"compression"`
+	MaxOpenConns    int    `mapstructure:"max_open_conns"`
+	MaxIdleConns    int    `mapstructure:"max_idle_conns"`
+	ConnMaxLifetime string `mapstructure:"conn_max_lifetime"`
+	DialTimeout     string `mapstructure:"dial_timeout"`
+	ReadTimeout     string `mapstructure:"read_timeout"`
+	WriteTimeout    string `mapstructure:"write_timeout"`
+	QueryTimeout    string `mapstructure:"query_timeout"`
+	HealthCheck     bool   `mapstructure:"health_check"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -253,6 +275,24 @@ func NewManager() (*Manager, error) {
 	_ = v.BindEnv("database.redis.conn_max_lifetime")
 	_ = v.BindEnv("database.redis.health_check")
 	_ = v.BindEnv("database.redis.tls")
+	// ClickHouse configuration
+	_ = v.BindEnv("database.clickhouse.enabled")
+	_ = v.BindEnv("database.clickhouse.host")
+	_ = v.BindEnv("database.clickhouse.port")
+	_ = v.BindEnv("database.clickhouse.database")
+	_ = v.BindEnv("database.clickhouse.username")
+	_ = v.BindEnv("database.clickhouse.password")
+	_ = v.BindEnv("database.clickhouse.secure")
+	_ = v.BindEnv("database.clickhouse.skip_verify")
+	_ = v.BindEnv("database.clickhouse.compression")
+	_ = v.BindEnv("database.clickhouse.max_open_conns")
+	_ = v.BindEnv("database.clickhouse.max_idle_conns")
+	_ = v.BindEnv("database.clickhouse.conn_max_lifetime")
+	_ = v.BindEnv("database.clickhouse.dial_timeout")
+	_ = v.BindEnv("database.clickhouse.read_timeout")
+	_ = v.BindEnv("database.clickhouse.write_timeout")
+	_ = v.BindEnv("database.clickhouse.query_timeout")
+	_ = v.BindEnv("database.clickhouse.health_check")
 
 	setDefaults(v)
 
@@ -390,6 +430,24 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("database.redis.conn_max_lifetime", "1h")
 	v.SetDefault("database.redis.health_check", true)
 	v.SetDefault("database.redis.tls", false)
+	// ClickHouse defaults
+	v.SetDefault("database.clickhouse.enabled", false)
+	v.SetDefault("database.clickhouse.host", "localhost")
+	v.SetDefault("database.clickhouse.port", 8123)
+	v.SetDefault("database.clickhouse.database", "default")
+	v.SetDefault("database.clickhouse.username", "default")
+	v.SetDefault("database.clickhouse.password", "")
+	v.SetDefault("database.clickhouse.secure", false)
+	v.SetDefault("database.clickhouse.skip_verify", true)
+	v.SetDefault("database.clickhouse.compression", "lz4")
+	v.SetDefault("database.clickhouse.max_open_conns", 25)
+	v.SetDefault("database.clickhouse.max_idle_conns", 5)
+	v.SetDefault("database.clickhouse.conn_max_lifetime", "1h")
+	v.SetDefault("database.clickhouse.dial_timeout", "10s")
+	v.SetDefault("database.clickhouse.read_timeout", "30s")
+	v.SetDefault("database.clickhouse.write_timeout", "30s")
+	v.SetDefault("database.clickhouse.query_timeout", "60s")
+	v.SetDefault("database.clickhouse.health_check", true)
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -512,6 +570,37 @@ func validateConfig(cfg *Config) error {
 			if strings.TrimSpace(cfg.Database.PostgreSQL.Migrations.Table) == "" {
 				return errors.New("database.postgresql.migrations.table must not be empty when migrations are enabled")
 			}
+		}
+	}
+
+	// Validate ClickHouse configuration
+	if cfg.Database.ClickHouse.Enabled {
+		if strings.TrimSpace(cfg.Database.ClickHouse.Host) == "" {
+			return errors.New("database.clickhouse.host must not be empty when ClickHouse is enabled")
+		}
+		if cfg.Database.ClickHouse.Port <= 0 || cfg.Database.ClickHouse.Port > 65535 {
+			return errors.New("database.clickhouse.port must be between 1 and 65535")
+		}
+		if strings.TrimSpace(cfg.Database.ClickHouse.Database) == "" {
+			return errors.New("database.clickhouse.database must not be empty when ClickHouse is enabled")
+		}
+		if strings.TrimSpace(cfg.Database.ClickHouse.Username) == "" {
+			return errors.New("database.clickhouse.username must not be empty when ClickHouse is enabled")
+		}
+		if cfg.Database.ClickHouse.MaxOpenConns <= 0 {
+			return errors.New("database.clickhouse.max_open_conns must be positive")
+		}
+		if cfg.Database.ClickHouse.MaxIdleConns < 0 {
+			return errors.New("database.clickhouse.max_idle_conns must be non-negative")
+		}
+		if cfg.Database.ClickHouse.MaxIdleConns > cfg.Database.ClickHouse.MaxOpenConns {
+			return errors.New("database.clickhouse.max_idle_conns must not exceed max_open_conns")
+		}
+		validCompressions := map[string]struct{}{
+			"none": {}, "lz4": {}, "zstd": {}, "gzip": {}, "deflate": {}, "br": {},
+		}
+		if _, ok := validCompressions[cfg.Database.ClickHouse.Compression]; !ok {
+			return errors.New("database.clickhouse.compression must be one of: none, lz4, zstd, gzip, deflate, br")
 		}
 	}
 

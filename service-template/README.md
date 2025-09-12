@@ -252,6 +252,59 @@ err = sessions.Update(ctx, sess.ID, map[string]interface{}{
 
 See [docs/redis.md](docs/redis.md) for complete documentation.
 
+## ClickHouse Integration
+
+The template includes comprehensive ClickHouse integration for high-performance analytics workloads.
+
+### Features
+
+- **HTTP Client**: Reliable HTTP-based ClickHouse client with connection pooling
+- **Analytics Repository**: High-level analytics operations for event tracking and reporting
+- **Health Monitoring**: Built-in connectivity monitoring and performance statistics
+- **Batch Operations**: Optimized batch inserts for high-throughput analytics
+- **Flexible Queries**: Support for complex analytical queries and aggregations
+- **Graceful Degradation**: Service continues to function when ClickHouse is disabled
+
+### Configuration
+
+Enable ClickHouse in your configuration:
+
+```yaml
+database:
+  clickhouse:
+    enabled: true
+    host: localhost
+    port: 8123
+    database: analytics
+    username: default
+    password: ""
+    compression: lz4
+```
+
+### Usage Example
+
+```go
+// Record analytics events
+event, _ := domain.CreateAnalyticsEvent(
+    domain.EventPageView,
+    "user-123",
+    "session-456", 
+    "/home",
+    "Mozilla/5.0...",
+    "192.168.1.1",
+    map[string]interface{}{
+        "source": "organic",
+    },
+)
+
+err := analyticsRepo.RecordEvent(ctx, event)
+
+// Query analytics data
+topPages, err := analyticsRepo.GetTopPages(ctx, startTime, endTime, 10)
+```
+
+See [docs/clickhouse.md](docs/clickhouse.md) for complete documentation.
+
 ## REST API Integration
 
 The template includes a comprehensive REST API with the following features:
