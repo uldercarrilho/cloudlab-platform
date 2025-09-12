@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/sirupsen/logrus"
 
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/cache"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/domain"
 )
 
@@ -19,6 +21,8 @@ import (
 type UserRepository interface {
 	Repository
 	TransactionalRepository
+	SpecificationRepository
+	CacheableRepository
 
 	// CRUD operations
 	Create(ctx context.Context, user *domain.User) error
@@ -43,13 +47,23 @@ type UserRepository interface {
 // userRepositoryImpl implements UserRepository
 type userRepositoryImpl struct {
 	*BaseRepository
+	cache  cache.Cache
 	logger *logrus.Logger
 }
 
 // NewUserRepository creates a new user repository
 func NewUserRepository(db *pgxpool.Pool, logger *logrus.Logger) UserRepository {
 	return &userRepositoryImpl{
-		BaseRepository: NewBaseRepository(db),
+		BaseRepository: NewBaseRepositoryWithName(db, "user"),
+		logger:         logger,
+	}
+}
+
+// NewUserRepositoryWithCache creates a new user repository with caching support
+func NewUserRepositoryWithCache(db *pgxpool.Pool, cache cache.Cache, logger *logrus.Logger) UserRepository {
+	return &userRepositoryImpl{
+		BaseRepository: NewBaseRepositoryWithName(db, "user"),
+		cache:          cache,
 		logger:         logger,
 	}
 }
@@ -512,4 +526,147 @@ func (r *userRepositoryImpl) ExistsByEmail(ctx context.Context, email string) (b
 	}
 
 	return exists, nil
+}
+
+// FindBySpecification finds users matching the given specification
+func (r *userRepositoryImpl) FindBySpecification(ctx context.Context, spec Specification, limit, offset int) (interface{}, error) {
+	if r.db == nil {
+		return nil, ErrNoDatabaseConnection
+	}
+
+	baseQuery := `
+		SELECT id, email, name, status, profile, created_at, updated_at
+		FROM users
+	`
+
+	executor := NewSpecificationExecutor("users", baseQuery)
+	query, params, err := executor.BuildQuery(spec, "created_at DESC", limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("build specification query: %w", err)
+	}
+
+	rows, err := r.db.Query(ctx, query, params...)
+	if err != nil {
+		return nil, fmt.Errorf("execute specification query: %w", err)
+	}
+	defer rows.Close()
+
+	var users []*domain.User
+	for rows.Next() {
+		user := &domain.User{}
+		var profileJSON []byte
+
+		err := rows.Scan(
+			&user.ID,
+			&user.Email,
+			&user.Name,
+			&user.Status,
+			&profileJSON,
+			&user.CreatedAt,
+			&user.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan user row: %w", err)
+		}
+
+		// Unmarshal profile if present
+		if len(profileJSON) > 0 {
+			if err := json.Unmarshal(profileJSON, &user.Profile); err != nil {
+				return nil, fmt.Errorf("unmarshal user profile: %w", err)
+			}
+		}
+
+		users = append(users, user)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows error: %w", err)
+	}
+
+	return users, nil
+}
+
+// CountBySpecification counts users matching the given specification
+func (r *userRepositoryImpl) CountBySpecification(ctx context.Context, spec Specification) (int64, error) {
+	if r.db == nil {
+		return 0, ErrNoDatabaseConnection
+	}
+
+	executor := NewSpecificationExecutor("users", "")
+	query, params, err := executor.BuildCountQuery(spec)
+	if err != nil {
+		return 0, fmt.Errorf("build count specification query: %w", err)
+	}
+
+	var count int64
+	err = r.db.QueryRow(ctx, query, params...).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("execute count specification query: %w", err)
+	}
+
+	return count, nil
+}
+
+// GetCached retrieves data from cache if available, otherwise from database
+func (r *userRepositoryImpl) GetCached(ctx context.Context, key string, dest interface{}) error {
+	if r.cache == nil {
+		return fmt.Errorf("cache not available")
+	}
+
+	return r.cache.Get(ctx, key, dest)
+}
+
+// SetCache stores data in cache with TTL
+func (r *userRepositoryImpl) SetCache(ctx context.Context, key string, value interface{}, ttl int) error {
+	if r.cache == nil {
+		return fmt.Errorf("cache not available")
+	}
+
+	return r.cache.Set(ctx, key, value, time.Duration(ttl)*time.Second)
+}
+
+// InvalidateCache removes specific cache entries
+func (r *userRepositoryImpl) InvalidateCache(ctx context.Context, pattern string) error {
+	if r.cache == nil {
+		return fmt.Errorf("cache not available")
+	}
+
+	return r.cache.DeletePattern(ctx, pattern)
+}
+
+// GetCacheStats returns cache performance statistics
+func (r *userRepositoryImpl) GetCacheStats(ctx context.Context) (*CacheStats, error) {
+	if r.cache == nil {
+		return nil, fmt.Errorf("cache not available")
+	}
+
+	statsMap := r.cache.Stats()
+
+	// Convert map values to the expected types, with defaults
+	getInt64FromMap := func(m map[string]interface{}, key string) int64 {
+		if v, ok := m[key]; ok {
+			if i, ok := v.(int64); ok {
+				return i
+			}
+		}
+		return 0
+	}
+
+	getFloat64FromMap := func(m map[string]interface{}, key string) float64 {
+		if v, ok := m[key]; ok {
+			if f, ok := v.(float64); ok {
+				return f
+			}
+		}
+		return 0.0
+	}
+
+	return &CacheStats{
+		Hits:        getInt64FromMap(statsMap, "hits"),
+		Misses:      getInt64FromMap(statsMap, "misses"),
+		HitRatio:    getFloat64FromMap(statsMap, "hit_ratio"),
+		Evictions:   getInt64FromMap(statsMap, "evictions"),
+		KeyCount:    getInt64FromMap(statsMap, "key_count"),
+		MemoryUsage: getInt64FromMap(statsMap, "memory_usage"),
+	}, nil
 }
