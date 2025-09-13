@@ -128,4 +128,112 @@ database:
     sniff: ${SERVICE_DATABASE_ELASTICSEARCH_SNIFF:-false}
     gzip: ${SERVICE_DATABASE_ELASTICSEARCH_GZIP:-true}
 
+# Kafka Configuration
+kafka:
+  enabled: ${SERVICE_KAFKA_ENABLED:-false}
+  bootstrap_servers:
+    - ${SERVICE_KAFKA_BOOTSTRAP_SERVERS:-localhost:9092}
+  security_protocol: ${SERVICE_KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
+  sasl_mechanism: ${SERVICE_KAFKA_SASL_MECHANISM:-}
+  sasl_username: ${SERVICE_KAFKA_SASL_USERNAME:-}
+  sasl_password: ${SERVICE_KAFKA_SASL_PASSWORD:-}
+  timeout: ${SERVICE_KAFKA_TIMEOUT:-10s}
+  keep_alive: ${SERVICE_KAFKA_KEEP_ALIVE:-30s}
+  retry_backoff: ${SERVICE_KAFKA_RETRY_BACKOFF:-100ms}
+  max_retry_backoff: ${SERVICE_KAFKA_MAX_RETRY_BACKOFF:-1s}
+  health_check: ${SERVICE_KAFKA_HEALTH_CHECK:-true}
+
+  # Producer Configuration
+  producer:
+    batch_size: ${SERVICE_KAFKA_PRODUCER_BATCH_SIZE:-100}
+    batch_timeout: ${SERVICE_KAFKA_PRODUCER_BATCH_TIMEOUT:-10ms}
+    required_acks: ${SERVICE_KAFKA_PRODUCER_REQUIRED_ACKS:-1}
+    max_message_bytes: ${SERVICE_KAFKA_PRODUCER_MAX_MESSAGE_BYTES:-1048576}
+    compression: ${SERVICE_KAFKA_PRODUCER_COMPRESSION:-lz4}
+    idempotent_writes: ${SERVICE_KAFKA_PRODUCER_IDEMPOTENT_WRITES:-true}
+    max_retries: ${SERVICE_KAFKA_PRODUCER_MAX_RETRIES:-5}
+    retry_backoff: ${SERVICE_KAFKA_PRODUCER_RETRY_BACKOFF:-100ms}
+    write_timeout: ${SERVICE_KAFKA_PRODUCER_WRITE_TIMEOUT:-10s}
+    read_timeout: ${SERVICE_KAFKA_PRODUCER_READ_TIMEOUT:-10s}
+
+  # Consumer Configuration
+  consumer:
+    group_id: ${SERVICE_KAFKA_CONSUMER_GROUP_ID:-cloudlab-service}
+    auto_offset_reset: ${SERVICE_KAFKA_CONSUMER_AUTO_OFFSET_RESET:-earliest}
+    enable_auto_commit: ${SERVICE_KAFKA_CONSUMER_ENABLE_AUTO_COMMIT:-true}
+    auto_commit_interval: ${SERVICE_KAFKA_CONSUMER_AUTO_COMMIT_INTERVAL:-1s}
+    session_timeout: ${SERVICE_KAFKA_CONSUMER_SESSION_TIMEOUT:-30s}
+    heartbeat_interval: ${SERVICE_KAFKA_CONSUMER_HEARTBEAT_INTERVAL:-3s}
+    fetch_min_bytes: ${SERVICE_KAFKA_CONSUMER_FETCH_MIN_BYTES:-1}
+    fetch_max_bytes: ${SERVICE_KAFKA_CONSUMER_FETCH_MAX_BYTES:-1048576}
+    fetch_max_wait: ${SERVICE_KAFKA_CONSUMER_FETCH_MAX_WAIT:-500ms}
+    max_processing_time: ${SERVICE_KAFKA_CONSUMER_MAX_PROCESSING_TIME:-30s}
+    commit_retries: ${SERVICE_KAFKA_CONSUMER_COMMIT_RETRIES:-3}
+    partition_watch_interval: ${SERVICE_KAFKA_CONSUMER_PARTITION_WATCH_INTERVAL:-5s}
+
+  # Topics Configuration
+  topics:
+    auto_create: ${SERVICE_KAFKA_TOPICS_AUTO_CREATE:-false}
+    default_partitions: ${SERVICE_KAFKA_TOPICS_DEFAULT_PARTITIONS:-3}
+    replication_factor: ${SERVICE_KAFKA_TOPICS_REPLICATION_FACTOR:-1}
+    retention_ms: ${SERVICE_KAFKA_TOPICS_RETENTION_MS:-604800000}  # 7 days
+    cleanup_policy: ${SERVICE_KAFKA_TOPICS_CLEANUP_POLICY:-delete}
+    compression_type: ${SERVICE_KAFKA_TOPICS_COMPRESSION_TYPE:-lz4}
+    definitions:
+      # Example topic definitions - customize for your use case
+      - name: user-events
+        partitions: 3
+        replication_factor: 1
+        configs:
+          "retention.ms": "604800000"  # 7 days
+          "cleanup.policy": "delete"
+          "compression.type": "lz4"
+      - name: order-events
+        partitions: 6
+        replication_factor: 1
+        configs:
+          "retention.ms": "2592000000"  # 30 days
+          "cleanup.policy": "delete"
+          "compression.type": "lz4"
+      - name: product-events
+        partitions: 3
+        replication_factor: 1
+        configs:
+          "retention.ms": "604800000"  # 7 days
+          "cleanup.policy": "delete"
+          "compression.type": "lz4"
+      - name: payment-events
+        partitions: 6
+        replication_factor: 1
+        configs:
+          "retention.ms": "2592000000"  # 30 days
+          "cleanup.policy": "delete"
+          "compression.type": "lz4"
+      - name: analytics-events
+        partitions: 6
+        replication_factor: 1
+        configs:
+          "retention.ms": "2592000000"  # 30 days
+          "cleanup.policy": "delete"
+          "compression.type": "lz4"
+
+  # Dead Letter Queue Configuration
+  dead_letter_queue:
+    enabled: ${SERVICE_KAFKA_DLQ_ENABLED:-true}
+    topic_suffix: ${SERVICE_KAFKA_DLQ_TOPIC_SUFFIX:-.dlq}
+    max_retries: ${SERVICE_KAFKA_DLQ_MAX_RETRIES:-3}
+    retry_backoff: ${SERVICE_KAFKA_DLQ_RETRY_BACKOFF:-1s}
+    timeout_backoff: ${SERVICE_KAFKA_DLQ_TIMEOUT_BACKOFF:-5s}
+
+  # TLS Configuration
+  tls:
+    enabled: ${SERVICE_KAFKA_TLS_ENABLED:-false}
+    certificate: ${SERVICE_KAFKA_TLS_CERTIFICATE:-}
+    certificate_key: ${SERVICE_KAFKA_TLS_CERTIFICATE_KEY:-}
+    ca_certificate: ${SERVICE_KAFKA_TLS_CA_CERTIFICATE:-}
+    skip_verify: ${SERVICE_KAFKA_TLS_SKIP_VERIFY:-false}
+    verify_hostname: ${SERVICE_KAFKA_TLS_VERIFY_HOSTNAME:-true}
+    min_version: ${SERVICE_KAFKA_TLS_MIN_VERSION:-1.2}
+    max_version: ${SERVICE_KAFKA_TLS_MAX_VERSION:-1.3}
+
 

@@ -21,6 +21,7 @@ type Config struct {
 	API      APIConfig      `mapstructure:"api"`
 	GraphQL  GraphQLConfig  `mapstructure:"graphql"`
 	Database DatabaseConfig `mapstructure:"database"`
+	Kafka    KafkaConfig    `mapstructure:"kafka"`
 }
 
 type ServerConfig struct {
@@ -195,6 +196,89 @@ type ElasticsearchConfig struct {
 	IndexPrefix     string   `mapstructure:"index_prefix"`
 	Sniff           bool     `mapstructure:"sniff"`
 	Gzip            bool     `mapstructure:"gzip"`
+}
+
+type KafkaConfig struct {
+	Enabled          bool                  `mapstructure:"enabled"`
+	BootstrapServers []string              `mapstructure:"bootstrap_servers"`
+	SecurityProtocol string                `mapstructure:"security_protocol"`
+	SASLMechanism    string                `mapstructure:"sasl_mechanism"`
+	SASLUsername     string                `mapstructure:"sasl_username"`
+	SASLPassword     string                `mapstructure:"sasl_password"`
+	Producer         KafkaProducerConfig   `mapstructure:"producer"`
+	Consumer         KafkaConsumerConfig   `mapstructure:"consumer"`
+	Topics           KafkaTopicsConfig     `mapstructure:"topics"`
+	DeadLetterQueue  KafkaDeadLetterConfig `mapstructure:"dead_letter_queue"`
+	TLS              KafkaTLSConfig        `mapstructure:"tls"`
+	Timeout          string                `mapstructure:"timeout"`
+	KeepAlive        string                `mapstructure:"keep_alive"`
+	RetryBackoff     string                `mapstructure:"retry_backoff"`
+	MaxRetryBackoff  string                `mapstructure:"max_retry_backoff"`
+	HealthCheck      bool                  `mapstructure:"health_check"`
+}
+
+type KafkaProducerConfig struct {
+	BatchSize        int    `mapstructure:"batch_size"`
+	BatchTimeout     string `mapstructure:"batch_timeout"`
+	RequiredAcks     int    `mapstructure:"required_acks"`
+	MaxMessageBytes  int    `mapstructure:"max_message_bytes"`
+	CompressionType  string `mapstructure:"compression"`
+	IdempotentWrites bool   `mapstructure:"idempotent_writes"`
+	MaxRetries       int    `mapstructure:"max_retries"`
+	RetryBackoff     string `mapstructure:"retry_backoff"`
+	WriteTimeout     string `mapstructure:"write_timeout"`
+	ReadTimeout      string `mapstructure:"read_timeout"`
+}
+
+type KafkaConsumerConfig struct {
+	GroupID                string `mapstructure:"group_id"`
+	AutoOffsetReset        string `mapstructure:"auto_offset_reset"`
+	EnableAutoCommit       bool   `mapstructure:"enable_auto_commit"`
+	AutoCommitInterval     string `mapstructure:"auto_commit_interval"`
+	SessionTimeout         string `mapstructure:"session_timeout"`
+	HeartbeatInterval      string `mapstructure:"heartbeat_interval"`
+	FetchMinBytes          int    `mapstructure:"fetch_min_bytes"`
+	FetchMaxBytes          int    `mapstructure:"fetch_max_bytes"`
+	FetchMaxWait           string `mapstructure:"fetch_max_wait"`
+	MaxProcessingTime      string `mapstructure:"max_processing_time"`
+	CommitRetries          int    `mapstructure:"commit_retries"`
+	PartitionWatchInterval string `mapstructure:"partition_watch_interval"`
+}
+
+type KafkaTopicsConfig struct {
+	AutoCreate        bool                   `mapstructure:"auto_create"`
+	DefaultPartitions int                    `mapstructure:"default_partitions"`
+	ReplicationFactor int                    `mapstructure:"replication_factor"`
+	RetentionMs       int64                  `mapstructure:"retention_ms"`
+	CleanupPolicy     string                 `mapstructure:"cleanup_policy"`
+	CompressionType   string                 `mapstructure:"compression_type"`
+	Definitions       []KafkaTopicDefinition `mapstructure:"definitions"`
+}
+
+type KafkaTopicDefinition struct {
+	Name              string            `mapstructure:"name"`
+	Partitions        int               `mapstructure:"partitions"`
+	ReplicationFactor int               `mapstructure:"replication_factor"`
+	Configs           map[string]string `mapstructure:"configs"`
+}
+
+type KafkaDeadLetterConfig struct {
+	Enabled        bool   `mapstructure:"enabled"`
+	TopicSuffix    string `mapstructure:"topic_suffix"`
+	MaxRetries     int    `mapstructure:"max_retries"`
+	RetryBackoff   string `mapstructure:"retry_backoff"`
+	TimeoutBackoff string `mapstructure:"timeout_backoff"`
+}
+
+type KafkaTLSConfig struct {
+	Enabled        bool   `mapstructure:"enabled"`
+	Certificate    string `mapstructure:"certificate"`
+	CertificateKey string `mapstructure:"certificate_key"`
+	CACertificate  string `mapstructure:"ca_certificate"`
+	SkipVerify     bool   `mapstructure:"skip_verify"`
+	VerifyHostname bool   `mapstructure:"verify_hostname"`
+	MinVersion     string `mapstructure:"min_version"`
+	MaxVersion     string `mapstructure:"max_version"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -691,6 +775,131 @@ func validateConfig(cfg *Config) error {
 		}
 		if strings.TrimSpace(cfg.Database.Elasticsearch.IndexPrefix) == "" {
 			return errors.New("database.elasticsearch.index_prefix must not be empty when Elasticsearch is enabled")
+		}
+	}
+
+	// Validate Kafka configuration
+	if cfg.Kafka.Enabled {
+		if len(cfg.Kafka.BootstrapServers) == 0 {
+			return errors.New("kafka.bootstrap_servers must not be empty when Kafka is enabled")
+		}
+		for _, server := range cfg.Kafka.BootstrapServers {
+			if strings.TrimSpace(server) == "" {
+				return errors.New("kafka.bootstrap_servers entries must not be empty")
+			}
+		}
+
+		// Validate security protocol
+		validSecurityProtocols := map[string]struct{}{
+			"PLAINTEXT": {}, "SSL": {}, "SASL_PLAINTEXT": {}, "SASL_SSL": {},
+		}
+		if cfg.Kafka.SecurityProtocol != "" {
+			if _, ok := validSecurityProtocols[cfg.Kafka.SecurityProtocol]; !ok {
+				return errors.New("kafka.security_protocol must be one of: PLAINTEXT, SSL, SASL_PLAINTEXT, SASL_SSL")
+			}
+		}
+
+		// Validate SASL mechanism
+		if cfg.Kafka.SASLMechanism != "" {
+			validSASLMechanisms := map[string]struct{}{
+				"PLAIN": {}, "SCRAM-SHA-256": {}, "SCRAM-SHA-512": {}, "GSSAPI": {},
+			}
+			if _, ok := validSASLMechanisms[cfg.Kafka.SASLMechanism]; !ok {
+				return errors.New("kafka.sasl_mechanism must be one of: PLAIN, SCRAM-SHA-256, SCRAM-SHA-512, GSSAPI")
+			}
+		}
+
+		// Validate producer configuration
+		if cfg.Kafka.Producer.BatchSize < 0 {
+			return errors.New("kafka.producer.batch_size must be non-negative")
+		}
+		if cfg.Kafka.Producer.RequiredAcks < -1 || cfg.Kafka.Producer.RequiredAcks > 1 {
+			return errors.New("kafka.producer.required_acks must be -1, 0, or 1")
+		}
+		if cfg.Kafka.Producer.MaxMessageBytes <= 0 {
+			return errors.New("kafka.producer.max_message_bytes must be positive")
+		}
+		if cfg.Kafka.Producer.CompressionType != "" {
+			validCompressionTypes := map[string]struct{}{
+				"none": {}, "gzip": {}, "snappy": {}, "lz4": {}, "zstd": {},
+			}
+			if _, ok := validCompressionTypes[cfg.Kafka.Producer.CompressionType]; !ok {
+				return errors.New("kafka.producer.compression must be one of: none, gzip, snappy, lz4, zstd")
+			}
+		}
+		if cfg.Kafka.Producer.MaxRetries < 0 {
+			return errors.New("kafka.producer.max_retries must be non-negative")
+		}
+
+		// Validate consumer configuration
+		if strings.TrimSpace(cfg.Kafka.Consumer.GroupID) == "" {
+			return errors.New("kafka.consumer.group_id must not be empty when Kafka is enabled")
+		}
+		if cfg.Kafka.Consumer.AutoOffsetReset != "" {
+			validOffsetResets := map[string]struct{}{
+				"earliest": {}, "latest": {}, "none": {},
+			}
+			if _, ok := validOffsetResets[cfg.Kafka.Consumer.AutoOffsetReset]; !ok {
+				return errors.New("kafka.consumer.auto_offset_reset must be one of: earliest, latest, none")
+			}
+		}
+		if cfg.Kafka.Consumer.FetchMinBytes < 0 {
+			return errors.New("kafka.consumer.fetch_min_bytes must be non-negative")
+		}
+		if cfg.Kafka.Consumer.FetchMaxBytes <= 0 {
+			return errors.New("kafka.consumer.fetch_max_bytes must be positive")
+		}
+		if cfg.Kafka.Consumer.CommitRetries < 0 {
+			return errors.New("kafka.consumer.commit_retries must be non-negative")
+		}
+
+		// Validate topics configuration
+		if cfg.Kafka.Topics.DefaultPartitions <= 0 {
+			return errors.New("kafka.topics.default_partitions must be positive")
+		}
+		if cfg.Kafka.Topics.ReplicationFactor <= 0 {
+			return errors.New("kafka.topics.replication_factor must be positive")
+		}
+		if cfg.Kafka.Topics.CleanupPolicy != "" {
+			validCleanupPolicies := map[string]struct{}{
+				"delete": {}, "compact": {}, "compact,delete": {},
+			}
+			if _, ok := validCleanupPolicies[cfg.Kafka.Topics.CleanupPolicy]; !ok {
+				return errors.New("kafka.topics.cleanup_policy must be one of: delete, compact, compact,delete")
+			}
+		}
+
+		// Validate topic definitions
+		for i, topic := range cfg.Kafka.Topics.Definitions {
+			if strings.TrimSpace(topic.Name) == "" {
+				return fmt.Errorf("kafka.topics.definitions[%d].name must not be empty", i)
+			}
+			if topic.Partitions <= 0 {
+				return fmt.Errorf("kafka.topics.definitions[%d].partitions must be positive", i)
+			}
+			if topic.ReplicationFactor <= 0 {
+				return fmt.Errorf("kafka.topics.definitions[%d].replication_factor must be positive", i)
+			}
+		}
+
+		// Validate dead letter queue configuration
+		if cfg.Kafka.DeadLetterQueue.Enabled {
+			if strings.TrimSpace(cfg.Kafka.DeadLetterQueue.TopicSuffix) == "" {
+				return errors.New("kafka.dead_letter_queue.topic_suffix must not be empty when enabled")
+			}
+			if cfg.Kafka.DeadLetterQueue.MaxRetries < 0 {
+				return errors.New("kafka.dead_letter_queue.max_retries must be non-negative")
+			}
+		}
+
+		// Validate TLS configuration
+		if cfg.Kafka.TLS.Enabled {
+			if strings.TrimSpace(cfg.Kafka.TLS.Certificate) == "" {
+				return errors.New("kafka.tls.certificate must not be empty when TLS is enabled")
+			}
+			if strings.TrimSpace(cfg.Kafka.TLS.CertificateKey) == "" {
+				return errors.New("kafka.tls.certificate_key must not be empty when TLS is enabled")
+			}
 		}
 	}
 
