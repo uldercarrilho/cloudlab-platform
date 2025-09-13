@@ -445,6 +445,150 @@ curl -X POST http://localhost:8080/api/v1/resources \
 
 For detailed API documentation, see [docs/rest-api.md](docs/rest-api.md) and [docs/api-versioning.md](docs/api-versioning.md).
 
+## Observability
+
+The template includes comprehensive observability features for production-ready monitoring, tracing, logging, and profiling.
+
+### Features
+
+- **Prometheus Metrics**: Application and infrastructure metrics collection with custom metrics support
+- **Distributed Tracing**: Request tracing with Jaeger and OpenTelemetry integration
+- **Structured Logging**: Enhanced logging with correlation IDs, performance tracking, and multiple output formats  
+- **Performance Profiling**: Runtime profiling with Go's pprof package
+- **Health Checks**: Comprehensive health monitoring for all service components
+- **Observability Endpoints**: Dedicated endpoints for metrics, health, and service information
+
+### Configuration
+
+Enable observability features in your configuration:
+
+```yaml
+observability:
+  # Prometheus Metrics
+  metrics:
+    enabled: true
+    path: "/metrics"
+    namespace: "cloudlab"
+    subsystem: "service"
+    http_metrics: true
+    db_metrics: true
+    kafka_metrics: true
+  
+  # Distributed Tracing
+  tracing:
+    enabled: true
+    service_name: "user-service"
+    jaeger_endpoint: "http://localhost:14268/api/traces"
+    sampling_rate: 0.1
+    http_tracing: true
+    db_tracing: true
+  
+  # Enhanced Logging
+  logging:
+    correlation_id: true
+    request_logging: true
+    performance_log: true
+    log_format: "json"
+    
+  # Performance Profiling
+  profiling:
+    enabled: true
+    path: "/debug/pprof"
+    cpu_profile: true
+    mem_profile: true
+    
+  # Health Checks
+  health_check:
+    enabled: true
+    path: "/health"
+    database_check: true
+```
+
+### Usage Examples
+
+**Custom Metrics:**
+```go
+// Register custom business metric
+orderCounter := prometheus.NewCounterVec(
+    prometheus.CounterOpts{
+        Namespace: "cloudlab",
+        Subsystem: "orders", 
+        Name:      "created_total",
+        Help:      "Total orders created",
+    },
+    []string{"status"},
+)
+obsManager.Metrics.RegisterCustomMetric("order_counter", orderCounter)
+
+// Use the metric
+orderCounter.WithLabelValues("completed").Inc()
+```
+
+**Distributed Tracing:**
+```go
+// Create custom spans
+ctx, span := obsManager.Tracing.StartSpan(ctx, "process_payment")
+defer span.End()
+
+// Add attributes
+obsManager.Tracing.AddSpanAttributes(ctx,
+    attribute.String("payment_id", paymentID),
+    attribute.Float64("amount", amount),
+)
+```
+
+**Enhanced Logging:**
+```go
+// Logger with correlation ID and tracing
+logger := obsManager.Logging.FromContext(ctx)
+logger.WithField("user_id", userID).Info("Processing request")
+
+// Performance logging
+obsManager.Logging.LogBusinessOperation(ctx, "process_order", duration, success, metadata)
+```
+
+### Monitoring Integration
+
+**Prometheus Integration:**
+- Metrics endpoint: `GET /observability/metrics` or `GET /metrics`
+- Health endpoint: `GET /observability/health`
+- Detailed health: `GET /observability/health/detailed`
+
+**Jaeger Integration:**
+- Traces automatically sent to configured Jaeger endpoint
+- Trace correlation with logs via trace/span IDs
+- HTTP, database, and Kafka operations automatically traced
+
+**Performance Profiling:**
+```bash
+# CPU profiling
+curl "http://localhost:8080/debug/pprof/profile?seconds=30" > cpu.prof
+go tool pprof -http=:8081 cpu.prof
+
+# Memory profiling  
+curl "http://localhost:8080/debug/pprof/heap" > heap.prof
+go tool pprof -http=:8082 heap.prof
+
+# Runtime stats
+curl "http://localhost:8080/debug/pprof/stats" | jq
+```
+
+### Environment Variables
+```bash
+# Enable observability
+export SERVICE_OBSERVABILITY_METRICS_ENABLED=true
+export SERVICE_OBSERVABILITY_TRACING_ENABLED=true
+export SERVICE_OBSERVABILITY_TRACING_JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+export SERVICE_OBSERVABILITY_PROFILING_ENABLED=true
+
+# Logging configuration  
+export SERVICE_OBSERVABILITY_LOGGING_LOG_FORMAT=json
+export SERVICE_OBSERVABILITY_LOGGING_PERFORMANCE_LOG=true
+export SERVICE_OBSERVABILITY_LOGGING_CORRELATION_ID=true
+```
+
+For complete observability documentation, see [docs/observability.md](docs/observability.md).
+
 ## Documentation
 
 - [Configuration Guide](docs/configuration.md)

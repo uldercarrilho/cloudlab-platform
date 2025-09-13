@@ -15,14 +15,15 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig   `mapstructure:"server"`
-	Log      LogConfig      `mapstructure:"log"`
-	GRPC     GrpcConfig     `mapstructure:"grpc"`
-	API      APIConfig      `mapstructure:"api"`
-	GraphQL  GraphQLConfig  `mapstructure:"graphql"`
-	Database DatabaseConfig `mapstructure:"database"`
-	Kafka    KafkaConfig    `mapstructure:"kafka"`
-	Saga     SagaConfig     `mapstructure:"saga"`
+	Server        ServerConfig        `mapstructure:"server"`
+	Log           LogConfig           `mapstructure:"log"`
+	GRPC          GrpcConfig          `mapstructure:"grpc"`
+	API           APIConfig           `mapstructure:"api"`
+	GraphQL       GraphQLConfig       `mapstructure:"graphql"`
+	Database      DatabaseConfig      `mapstructure:"database"`
+	Kafka         KafkaConfig         `mapstructure:"kafka"`
+	Saga          SagaConfig          `mapstructure:"saga"`
+	Observability ObservabilityConfig `mapstructure:"observability"`
 }
 
 type ServerConfig struct {
@@ -297,6 +298,84 @@ type SagaConfig struct {
 	SagaEventTopic       string `mapstructure:"saga_event_topic"`
 	CompensationTopic    string `mapstructure:"compensation_topic"`
 	MonitoringTopic      string `mapstructure:"monitoring_topic"`
+}
+
+// ObservabilityConfig configures monitoring, metrics, tracing, and profiling
+type ObservabilityConfig struct {
+	Metrics     MetricsConfig     `mapstructure:"metrics"`
+	Tracing     TracingConfig     `mapstructure:"tracing"`
+	Logging     LoggingConfig     `mapstructure:"logging"`
+	Profiling   ProfilingConfig   `mapstructure:"profiling"`
+	HealthCheck HealthCheckConfig `mapstructure:"health_check"`
+}
+
+// MetricsConfig configures Prometheus metrics collection
+type MetricsConfig struct {
+	Enabled       bool              `mapstructure:"enabled"`
+	Path          string            `mapstructure:"path"`
+	Port          int               `mapstructure:"port"`
+	Namespace     string            `mapstructure:"namespace"`
+	Subsystem     string            `mapstructure:"subsystem"`
+	Labels        map[string]string `mapstructure:"labels"`
+	HTTPMetrics   bool              `mapstructure:"http_metrics"`
+	DBMetrics     bool              `mapstructure:"db_metrics"`
+	KafkaMetrics  bool              `mapstructure:"kafka_metrics"`
+	CustomMetrics bool              `mapstructure:"custom_metrics"`
+}
+
+// TracingConfig configures distributed tracing with Jaeger
+type TracingConfig struct {
+	Enabled        bool    `mapstructure:"enabled"`
+	ServiceName    string  `mapstructure:"service_name"`
+	ServiceVersion string  `mapstructure:"service_version"`
+	Environment    string  `mapstructure:"environment"`
+	JaegerEndpoint string  `mapstructure:"jaeger_endpoint"`
+	SamplingRate   float64 `mapstructure:"sampling_rate"`
+	MaxTagLength   int     `mapstructure:"max_tag_length"`
+	PropagateB3    bool    `mapstructure:"propagate_b3"`
+	HTTPTracing    bool    `mapstructure:"http_tracing"`
+	DBTracing      bool    `mapstructure:"db_tracing"`
+	KafkaTracing   bool    `mapstructure:"kafka_tracing"`
+}
+
+// LoggingConfig configures enhanced structured logging
+type LoggingConfig struct {
+	CorrelationID   bool   `mapstructure:"correlation_id"`
+	RequestLogging  bool   `mapstructure:"request_logging"`
+	ResponseLogging bool   `mapstructure:"response_logging"`
+	ErrorLogging    bool   `mapstructure:"error_logging"`
+	PerformanceLog  bool   `mapstructure:"performance_log"`
+	SlowQueryLog    bool   `mapstructure:"slow_query_log"`
+	SlowQueryMs     int    `mapstructure:"slow_query_ms"`
+	LogFormat       string `mapstructure:"log_format"` // json, text
+	LogOutput       string `mapstructure:"log_output"` // stdout, file, both
+	LogFile         string `mapstructure:"log_file"`
+}
+
+// ProfilingConfig configures performance profiling with pprof
+type ProfilingConfig struct {
+	Enabled          bool   `mapstructure:"enabled"`
+	Path             string `mapstructure:"path"`
+	Port             int    `mapstructure:"port"`
+	CPUProfile       bool   `mapstructure:"cpu_profile"`
+	MemProfile       bool   `mapstructure:"mem_profile"`
+	GoroutineProfile bool   `mapstructure:"goroutine_profile"`
+	MutexProfile     bool   `mapstructure:"mutex_profile"`
+	BlockProfile     bool   `mapstructure:"block_profile"`
+	TracingProfile   bool   `mapstructure:"tracing_profile"`
+}
+
+// HealthCheckConfig configures comprehensive health checks
+type HealthCheckConfig struct {
+	Enabled          bool   `mapstructure:"enabled"`
+	Path             string `mapstructure:"path"`
+	DetailedResponse bool   `mapstructure:"detailed_response"`
+	DatabaseCheck    bool   `mapstructure:"database_check"`
+	RedisCheck       bool   `mapstructure:"redis_check"`
+	ClickHouseCheck  bool   `mapstructure:"clickhouse_check"`
+	KafkaCheck       bool   `mapstructure:"kafka_check"`
+	DiskSpaceCheck   bool   `mapstructure:"disk_space_check"`
+	MemoryCheck      bool   `mapstructure:"memory_check"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
@@ -619,6 +698,66 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("database.elasticsearch.index_prefix", "cloudlab")
 	v.SetDefault("database.elasticsearch.sniff", false)
 	v.SetDefault("database.elasticsearch.gzip", true)
+
+	// Observability defaults
+	// Metrics defaults
+	v.SetDefault("observability.metrics.enabled", false)
+	v.SetDefault("observability.metrics.path", "/metrics")
+	v.SetDefault("observability.metrics.port", 0) // Use same port as main server
+	v.SetDefault("observability.metrics.namespace", "cloudlab")
+	v.SetDefault("observability.metrics.subsystem", "service")
+	v.SetDefault("observability.metrics.labels", map[string]string{})
+	v.SetDefault("observability.metrics.http_metrics", true)
+	v.SetDefault("observability.metrics.db_metrics", true)
+	v.SetDefault("observability.metrics.kafka_metrics", true)
+	v.SetDefault("observability.metrics.custom_metrics", true)
+
+	// Tracing defaults
+	v.SetDefault("observability.tracing.enabled", false)
+	v.SetDefault("observability.tracing.service_name", "cloudlab-service")
+	v.SetDefault("observability.tracing.service_version", "1.0.0")
+	v.SetDefault("observability.tracing.environment", "development")
+	v.SetDefault("observability.tracing.jaeger_endpoint", "http://localhost:14268/api/traces")
+	v.SetDefault("observability.tracing.sampling_rate", 0.1)
+	v.SetDefault("observability.tracing.max_tag_length", 256)
+	v.SetDefault("observability.tracing.propagate_b3", false)
+	v.SetDefault("observability.tracing.http_tracing", true)
+	v.SetDefault("observability.tracing.db_tracing", true)
+	v.SetDefault("observability.tracing.kafka_tracing", true)
+
+	// Logging defaults
+	v.SetDefault("observability.logging.correlation_id", true)
+	v.SetDefault("observability.logging.request_logging", true)
+	v.SetDefault("observability.logging.response_logging", false)
+	v.SetDefault("observability.logging.error_logging", true)
+	v.SetDefault("observability.logging.performance_log", true)
+	v.SetDefault("observability.logging.slow_query_log", true)
+	v.SetDefault("observability.logging.slow_query_ms", 500)
+	v.SetDefault("observability.logging.log_format", "json")
+	v.SetDefault("observability.logging.log_output", "stdout")
+	v.SetDefault("observability.logging.log_file", "service.log")
+
+	// Profiling defaults
+	v.SetDefault("observability.profiling.enabled", false)
+	v.SetDefault("observability.profiling.path", "/debug/pprof")
+	v.SetDefault("observability.profiling.port", 0) // Use same port as main server
+	v.SetDefault("observability.profiling.cpu_profile", true)
+	v.SetDefault("observability.profiling.mem_profile", true)
+	v.SetDefault("observability.profiling.goroutine_profile", true)
+	v.SetDefault("observability.profiling.mutex_profile", false)
+	v.SetDefault("observability.profiling.block_profile", false)
+	v.SetDefault("observability.profiling.tracing_profile", false)
+
+	// Health check defaults
+	v.SetDefault("observability.health_check.enabled", true)
+	v.SetDefault("observability.health_check.path", "/health")
+	v.SetDefault("observability.health_check.detailed_response", false)
+	v.SetDefault("observability.health_check.database_check", true)
+	v.SetDefault("observability.health_check.redis_check", true)
+	v.SetDefault("observability.health_check.clickhouse_check", true)
+	v.SetDefault("observability.health_check.kafka_check", true)
+	v.SetDefault("observability.health_check.disk_space_check", false)
+	v.SetDefault("observability.health_check.memory_check", false)
 }
 
 func unmarshalAndPostProcess(v *viper.Viper) (*Config, error) {
@@ -918,6 +1057,61 @@ func validateConfig(cfg *Config) error {
 			if strings.TrimSpace(cfg.Kafka.TLS.CertificateKey) == "" {
 				return errors.New("kafka.tls.certificate_key must not be empty when TLS is enabled")
 			}
+		}
+	}
+
+	// Validate observability configuration
+	if cfg.Observability.Metrics.Enabled {
+		if cfg.Observability.Metrics.Port < 0 || cfg.Observability.Metrics.Port > 65535 {
+			return errors.New("observability.metrics.port must be between 0 and 65535")
+		}
+		if strings.TrimSpace(cfg.Observability.Metrics.Path) == "" {
+			return errors.New("observability.metrics.path must not be empty when metrics are enabled")
+		}
+		if strings.TrimSpace(cfg.Observability.Metrics.Namespace) == "" {
+			return errors.New("observability.metrics.namespace must not be empty when metrics are enabled")
+		}
+	}
+
+	if cfg.Observability.Tracing.Enabled {
+		if cfg.Observability.Tracing.SamplingRate < 0 || cfg.Observability.Tracing.SamplingRate > 1 {
+			return errors.New("observability.tracing.sampling_rate must be between 0.0 and 1.0")
+		}
+		if strings.TrimSpace(cfg.Observability.Tracing.ServiceName) == "" {
+			return errors.New("observability.tracing.service_name must not be empty when tracing is enabled")
+		}
+		if strings.TrimSpace(cfg.Observability.Tracing.JaegerEndpoint) == "" {
+			return errors.New("observability.tracing.jaeger_endpoint must not be empty when tracing is enabled")
+		}
+		if cfg.Observability.Tracing.MaxTagLength <= 0 {
+			return errors.New("observability.tracing.max_tag_length must be positive")
+		}
+	}
+
+	if cfg.Observability.Logging.SlowQueryMs < 0 {
+		return errors.New("observability.logging.slow_query_ms must be non-negative")
+	}
+	validLogFormats := map[string]struct{}{"json": {}, "text": {}}
+	if _, ok := validLogFormats[cfg.Observability.Logging.LogFormat]; !ok {
+		return errors.New("observability.logging.log_format must be 'json' or 'text'")
+	}
+	validLogOutputs := map[string]struct{}{"stdout": {}, "file": {}, "both": {}}
+	if _, ok := validLogOutputs[cfg.Observability.Logging.LogOutput]; !ok {
+		return errors.New("observability.logging.log_output must be 'stdout', 'file', or 'both'")
+	}
+
+	if cfg.Observability.Profiling.Enabled {
+		if cfg.Observability.Profiling.Port < 0 || cfg.Observability.Profiling.Port > 65535 {
+			return errors.New("observability.profiling.port must be between 0 and 65535")
+		}
+		if strings.TrimSpace(cfg.Observability.Profiling.Path) == "" {
+			return errors.New("observability.profiling.path must not be empty when profiling is enabled")
+		}
+	}
+
+	if cfg.Observability.HealthCheck.Enabled {
+		if strings.TrimSpace(cfg.Observability.HealthCheck.Path) == "" {
+			return errors.New("observability.health_check.path must not be empty when health checks are enabled")
 		}
 	}
 

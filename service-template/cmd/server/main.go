@@ -21,6 +21,7 @@ import (
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/grpcserver"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/handlers"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/middleware"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/observability"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/repositories"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/routes"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/services"
@@ -79,6 +80,24 @@ func main() {
 		log.Info("PostgreSQL user repository initialized")
 	}
 
+	// Initialize observability manager
+	obsManager, err := observability.NewManager(cfg.Observability, log.StandardLogger())
+	if err != nil {
+		log.Fatalf("failed to initialize observability: %v", err)
+	}
+
+	// Start observability components
+	if err := obsManager.Start(); err != nil {
+		log.Fatalf("failed to start observability: %v", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := obsManager.Stop(ctx); err != nil {
+			log.Errorf("failed to stop observability: %v", err)
+		}
+	}()
+
 	// Initialize health dependencies
 	startTime := time.Now()
 	handlers.SetHealthDependencies(&handlers.HealthDependencies{
@@ -94,13 +113,16 @@ func main() {
 
 	r := gin.New()
 
-	// Apply global middleware
+	// Apply global middleware (observability middleware first)
 	r.Use(
 		middleware.RequestID(),
 		middleware.Logger(),
 		middleware.RecoveryWithLogger(),
 		middleware.ContentTypeMiddleware(),
 	)
+
+	// Register observability middleware and endpoints
+	obsManager.RegisterWithGin(r)
 
 	// Apply API-specific middleware if enabled
 	if cfg.API.Serialization.Enabled {

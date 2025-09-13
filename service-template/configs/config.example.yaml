@@ -252,4 +252,72 @@ saga:
   compensation_topic: ${SERVICE_SAGA_COMPENSATION_TOPIC:-saga-compensations}
   monitoring_topic: ${SERVICE_SAGA_MONITORING_TOPIC:-saga-monitoring}
 
+# Observability Configuration - Metrics, Tracing, Logging, and Profiling
+observability:
+  # Prometheus Metrics Configuration
+  metrics:
+    enabled: ${SERVICE_OBSERVABILITY_METRICS_ENABLED:-false}
+    path: ${SERVICE_OBSERVABILITY_METRICS_PATH:-/metrics}
+    port: ${SERVICE_OBSERVABILITY_METRICS_PORT:-0}  # 0 = use same port as main server
+    namespace: ${SERVICE_OBSERVABILITY_METRICS_NAMESPACE:-cloudlab}
+    subsystem: ${SERVICE_OBSERVABILITY_METRICS_SUBSYSTEM:-service}
+    labels:
+      environment: ${SERVICE_ENVIRONMENT:-development}
+      version: ${SERVICE_VERSION:-1.0.0}
+    http_metrics: ${SERVICE_OBSERVABILITY_METRICS_HTTP_METRICS:-true}
+    db_metrics: ${SERVICE_OBSERVABILITY_METRICS_DB_METRICS:-true}
+    kafka_metrics: ${SERVICE_OBSERVABILITY_METRICS_KAFKA_METRICS:-true}
+    custom_metrics: ${SERVICE_OBSERVABILITY_METRICS_CUSTOM_METRICS:-true}
+
+  # Distributed Tracing with Jaeger Configuration
+  tracing:
+    enabled: ${SERVICE_OBSERVABILITY_TRACING_ENABLED:-false}
+    service_name: ${SERVICE_OBSERVABILITY_TRACING_SERVICE_NAME:-cloudlab-service}
+    service_version: ${SERVICE_OBSERVABILITY_TRACING_SERVICE_VERSION:-1.0.0}
+    environment: ${SERVICE_OBSERVABILITY_TRACING_ENVIRONMENT:-development}
+    jaeger_endpoint: ${SERVICE_OBSERVABILITY_TRACING_JAEGER_ENDPOINT:-http://localhost:14268/api/traces}
+    sampling_rate: ${SERVICE_OBSERVABILITY_TRACING_SAMPLING_RATE:-0.1}
+    max_tag_length: ${SERVICE_OBSERVABILITY_TRACING_MAX_TAG_LENGTH:-256}
+    propagate_b3: ${SERVICE_OBSERVABILITY_TRACING_PROPAGATE_B3:-false}
+    http_tracing: ${SERVICE_OBSERVABILITY_TRACING_HTTP_TRACING:-true}
+    db_tracing: ${SERVICE_OBSERVABILITY_TRACING_DB_TRACING:-true}
+    kafka_tracing: ${SERVICE_OBSERVABILITY_TRACING_KAFKA_TRACING:-true}
+
+  # Enhanced Structured Logging Configuration
+  logging:
+    correlation_id: ${SERVICE_OBSERVABILITY_LOGGING_CORRELATION_ID:-true}
+    request_logging: ${SERVICE_OBSERVABILITY_LOGGING_REQUEST_LOGGING:-true}
+    response_logging: ${SERVICE_OBSERVABILITY_LOGGING_RESPONSE_LOGGING:-false}
+    error_logging: ${SERVICE_OBSERVABILITY_LOGGING_ERROR_LOGGING:-true}
+    performance_log: ${SERVICE_OBSERVABILITY_LOGGING_PERFORMANCE_LOG:-true}
+    slow_query_log: ${SERVICE_OBSERVABILITY_LOGGING_SLOW_QUERY_LOG:-true}
+    slow_query_ms: ${SERVICE_OBSERVABILITY_LOGGING_SLOW_QUERY_MS:-500}
+    log_format: ${SERVICE_OBSERVABILITY_LOGGING_LOG_FORMAT:-json}  # json, text
+    log_output: ${SERVICE_OBSERVABILITY_LOGGING_LOG_OUTPUT:-stdout}  # stdout, file, both
+    log_file: ${SERVICE_OBSERVABILITY_LOGGING_LOG_FILE:-service.log}
+
+  # Performance Profiling with pprof Configuration
+  profiling:
+    enabled: ${SERVICE_OBSERVABILITY_PROFILING_ENABLED:-false}
+    path: ${SERVICE_OBSERVABILITY_PROFILING_PATH:-/debug/pprof}
+    port: ${SERVICE_OBSERVABILITY_PROFILING_PORT:-0}  # 0 = use same port as main server
+    cpu_profile: ${SERVICE_OBSERVABILITY_PROFILING_CPU_PROFILE:-true}
+    mem_profile: ${SERVICE_OBSERVABILITY_PROFILING_MEM_PROFILE:-true}
+    goroutine_profile: ${SERVICE_OBSERVABILITY_PROFILING_GOROUTINE_PROFILE:-true}
+    mutex_profile: ${SERVICE_OBSERVABILITY_PROFILING_MUTEX_PROFILE:-false}
+    block_profile: ${SERVICE_OBSERVABILITY_PROFILING_BLOCK_PROFILE:-false}
+    tracing_profile: ${SERVICE_OBSERVABILITY_PROFILING_TRACING_PROFILE:-false}
+
+  # Health Check Configuration
+  health_check:
+    enabled: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_ENABLED:-true}
+    path: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_PATH:-/health}
+    detailed_response: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_DETAILED_RESPONSE:-false}
+    database_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_DATABASE_CHECK:-true}
+    redis_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_REDIS_CHECK:-true}
+    clickhouse_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_CLICKHOUSE_CHECK:-true}
+    kafka_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_KAFKA_CHECK:-true}
+    disk_space_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_DISK_SPACE_CHECK:-false}
+    memory_check: ${SERVICE_OBSERVABILITY_HEALTH_CHECK_MEMORY_CHECK:-false}
+
 
