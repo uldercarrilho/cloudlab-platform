@@ -26,7 +26,7 @@ func NewAnalyticsRepository(clickhouse *database.ClickHouseManager, logger *logr
 }
 
 // RecordEvent records an analytics event in ClickHouse
-func (r *AnalyticsRepository) RecordEvent(ctx context.Context, event *domain.AnalyticsEvent) error {
+func (r *AnalyticsRepository) RecordEvent(ctx context.Context, event *domain.AnalyticsTrackingEvent) error {
 	if !r.clickhouse.IsEnabled() {
 		r.logger.Debug("ClickHouse is disabled, skipping event recording")
 		return nil
@@ -67,7 +67,7 @@ func (r *AnalyticsRepository) RecordEvent(ctx context.Context, event *domain.Ana
 }
 
 // RecordEvents records multiple analytics events in a batch
-func (r *AnalyticsRepository) RecordEvents(ctx context.Context, events []*domain.AnalyticsEvent) error {
+func (r *AnalyticsRepository) RecordEvents(ctx context.Context, events []*domain.AnalyticsTrackingEvent) error {
 	if !r.clickhouse.IsEnabled() {
 		r.logger.Debug("ClickHouse is disabled, skipping batch event recording")
 		return nil

@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// AnalyticsEvent represents an analytics event for tracking user behavior
-type AnalyticsEvent struct {
+// AnalyticsTrackingEvent represents an analytics event for tracking user behavior
+type AnalyticsTrackingEvent struct {
 	EventID        string                 `json:"event_id" db:"event_id"`
 	EventType      string                 `json:"event_type" db:"event_type"`
 	UserID         string                 `json:"user_id" db:"user_id"`
@@ -58,7 +58,7 @@ func (e AnalyticsEventType) String() string {
 }
 
 // SetProperties marshals the Properties map into PropertiesJSON
-func (e *AnalyticsEvent) SetProperties() error {
+func (e *AnalyticsTrackingEvent) SetProperties() error {
 	if e.Properties != nil {
 		data, err := json.Marshal(e.Properties)
 		if err != nil {
@@ -70,7 +70,7 @@ func (e *AnalyticsEvent) SetProperties() error {
 }
 
 // GetProperties unmarshals PropertiesJSON into the Properties map
-func (e *AnalyticsEvent) GetProperties() error {
+func (e *AnalyticsTrackingEvent) GetProperties() error {
 	if e.PropertiesJSON != "" {
 		return json.Unmarshal([]byte(e.PropertiesJSON), &e.Properties)
 	}
@@ -169,9 +169,9 @@ type AnalyticsQuery struct {
 	Limit      int              `json:"limit"`
 }
 
-// CreateAnalyticsEvent creates a new analytics event with proper initialization
-func CreateAnalyticsEvent(eventType AnalyticsEventType, userID, sessionID, pageURL, userAgent, ipAddress string, properties map[string]interface{}) (*AnalyticsEvent, error) {
-	event := &AnalyticsEvent{
+// CreateAnalyticsTrackingEvent creates a new analytics event with proper initialization
+func CreateAnalyticsTrackingEvent(eventType AnalyticsEventType, userID, sessionID, pageURL, userAgent, ipAddress string, properties map[string]interface{}) (*AnalyticsTrackingEvent, error) {
+	event := &AnalyticsTrackingEvent{
 		EventID:    generateEventID(),
 		EventType:  eventType.String(),
 		UserID:     userID,
@@ -211,7 +211,7 @@ func generateRandomString(length int) string {
 }
 
 // Validate validates the analytics event data
-func (e *AnalyticsEvent) Validate() error {
+func (e *AnalyticsTrackingEvent) Validate() error {
 	if e.EventID == "" {
 		return fmt.Errorf("event_id is required")
 	}
