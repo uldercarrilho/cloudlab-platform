@@ -7,7 +7,7 @@ log:
 
 grpc:
   enabled: false
-  port: 9090
+  port: 50051
   reflection: true
   max_recv_msg_size: 4194304
   max_send_msg_size: 4194304

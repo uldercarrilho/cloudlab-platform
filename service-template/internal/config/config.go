@@ -493,7 +493,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("log.level", "info")
 	// gRPC defaults
 	v.SetDefault("grpc.enabled", false)
-	v.SetDefault("grpc.port", 9090)
+	v.SetDefault("grpc.port", 50051)
 	v.SetDefault("grpc.reflection", true)
 	v.SetDefault("grpc.max_recv_msg_size", 4*1024*1024)
 	v.SetDefault("grpc.max_send_msg_size", 4*1024*1024)

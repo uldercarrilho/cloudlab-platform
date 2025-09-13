@@ -111,7 +111,7 @@ Hot-reload:
 ```yaml
 grpc:
   enabled: true
-  port: 9090
+  port: 50051
   reflection: true
 ```
 
@@ -119,7 +119,7 @@ Env equivalents:
 
 ```bash
 export SERVICE_GRPC_ENABLED=true
-export SERVICE_GRPC_PORT=9090
+export SERVICE_GRPC_PORT=50051
 ```
 
 - Code generation for `.proto` files under `api/proto`:
