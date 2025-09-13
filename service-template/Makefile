@@ -31,8 +31,32 @@ run: build ## Run the application locally
 	@echo "==> Running $(APP_NAME)"
 	$(BIN)
 
-test: ## Run unit tests
-	go test ./...
+test: ## Run all tests
+	./scripts/test.sh
+
+test-unit: ## Run unit tests only
+	./scripts/test.sh -t unit
+
+test-integration: ## Run integration tests only  
+	./scripts/test.sh -t integration
+
+test-contract: ## Run contract tests only
+	./scripts/test.sh -t contract
+
+test-performance: ## Run performance tests only
+	./scripts/test.sh -t performance
+
+test-benchmark: ## Run benchmark tests
+	./scripts/test.sh -t benchmark
+
+test-short: ## Run short tests only (unit + contract)
+	./scripts/test.sh -s
+
+test-ci: ## Run tests suitable for CI (with coverage and race detection)
+	./scripts/test.sh -c -r
+
+test-verbose: ## Run tests with verbose output
+	./scripts/test.sh -v
 
 # golangci-lint configuration
 GOLANGCI_LINT_VERSION ?= v2.4.0
