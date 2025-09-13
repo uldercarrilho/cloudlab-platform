@@ -236,4 +236,20 @@ kafka:
     min_version: ${SERVICE_KAFKA_TLS_MIN_VERSION:-1.2}
     max_version: ${SERVICE_KAFKA_TLS_MAX_VERSION:-1.3}
 
+# Saga Configuration - Choreography-based saga patterns with compensation and monitoring
+saga:
+  enabled: ${SERVICE_SAGA_ENABLED:-false}
+  event_timeout: ${SERVICE_SAGA_EVENT_TIMEOUT:-30s}
+  max_retries: ${SERVICE_SAGA_MAX_RETRIES:-3}
+  retry_backoff_interval: ${SERVICE_SAGA_RETRY_BACKOFF_INTERVAL:-5s}
+  state_storage_ttl: ${SERVICE_SAGA_STATE_STORAGE_TTL:-24h}
+  cleanup_interval: ${SERVICE_SAGA_CLEANUP_INTERVAL:-1h}
+  persistence_enabled: ${SERVICE_SAGA_PERSISTENCE_ENABLED:-true}
+  metrics_enabled: ${SERVICE_SAGA_METRICS_ENABLED:-true}
+  tracing_enabled: ${SERVICE_SAGA_TRACING_ENABLED:-true}
+  audit_log_enabled: ${SERVICE_SAGA_AUDIT_LOG_ENABLED:-true}
+  saga_event_topic: ${SERVICE_SAGA_EVENT_TOPIC:-saga-events}
+  compensation_topic: ${SERVICE_SAGA_COMPENSATION_TOPIC:-saga-compensations}
+  monitoring_topic: ${SERVICE_SAGA_MONITORING_TOPIC:-saga-monitoring}
+
 

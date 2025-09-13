@@ -22,6 +22,7 @@ type Config struct {
 	GraphQL  GraphQLConfig  `mapstructure:"graphql"`
 	Database DatabaseConfig `mapstructure:"database"`
 	Kafka    KafkaConfig    `mapstructure:"kafka"`
+	Saga     SagaConfig     `mapstructure:"saga"`
 }
 
 type ServerConfig struct {
@@ -279,6 +280,23 @@ type KafkaTLSConfig struct {
 	VerifyHostname bool   `mapstructure:"verify_hostname"`
 	MinVersion     string `mapstructure:"min_version"`
 	MaxVersion     string `mapstructure:"max_version"`
+}
+
+// SagaConfig configures saga coordination and choreography settings
+type SagaConfig struct {
+	Enabled              bool   `mapstructure:"enabled"`
+	EventTimeout         string `mapstructure:"event_timeout"`
+	MaxRetries           int    `mapstructure:"max_retries"`
+	RetryBackoffInterval string `mapstructure:"retry_backoff_interval"`
+	StateStorageTTL      string `mapstructure:"state_storage_ttl"`
+	CleanupInterval      string `mapstructure:"cleanup_interval"`
+	PersistenceEnabled   bool   `mapstructure:"persistence_enabled"`
+	MetricsEnabled       bool   `mapstructure:"metrics_enabled"`
+	TracingEnabled       bool   `mapstructure:"tracing_enabled"`
+	AuditLogEnabled      bool   `mapstructure:"audit_log_enabled"`
+	SagaEventTopic       string `mapstructure:"saga_event_topic"`
+	CompensationTopic    string `mapstructure:"compensation_topic"`
+	MonitoringTopic      string `mapstructure:"monitoring_topic"`
 }
 
 // Manager provides access to the current configuration and supports hot-reload of non-critical fields.
