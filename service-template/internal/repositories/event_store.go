@@ -11,6 +11,7 @@ import (
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/cache"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/database"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/domain"
 )
 
 // EventStoreImpl implements the EventStore interface using PostgreSQL
@@ -21,7 +22,7 @@ type EventStoreImpl struct {
 }
 
 // NewEventStore creates a new event store implementation
-func NewEventStore(dbManager *database.Manager, cache cache.Cache, logger *logrus.Logger) EventStore {
+func NewEventStore(dbManager *database.Manager, cache cache.Cache, logger *logrus.Logger) domain.EventStore {
 	if dbManager == nil || dbManager.PostgreSQL == nil {
 		logger.Fatal("PostgreSQL connection is required for event store")
 		return nil
@@ -42,7 +43,7 @@ func NewEventStore(dbManager *database.Manager, cache cache.Cache, logger *logru
 }
 
 // Store stores a domain event in the event store
-func (es *EventStoreImpl) Store(ctx context.Context, event DomainEvent) error {
+func (es *EventStoreImpl) Store(ctx context.Context, event domain.DomainEvent) error {
 	if es.DB() == nil {
 		return fmt.Errorf("no database connection available")
 	}
@@ -103,7 +104,7 @@ func (es *EventStoreImpl) Store(ctx context.Context, event DomainEvent) error {
 }
 
 // Get retrieves events for a specific aggregate starting from a version
-func (es *EventStoreImpl) Get(ctx context.Context, aggregateID string, fromVersion int64) ([]DomainEvent, error) {
+func (es *EventStoreImpl) Get(ctx context.Context, aggregateID string, fromVersion int64) ([]domain.DomainEvent, error) {
 	if es.DB() == nil {
 		return nil, fmt.Errorf("no database connection available")
 	}
@@ -111,7 +112,7 @@ func (es *EventStoreImpl) Get(ctx context.Context, aggregateID string, fromVersi
 	// Check cache first
 	cacheKey := fmt.Sprintf("events:%s:from:%d", aggregateID, fromVersion)
 	if es.cache != nil {
-		var cachedEvents []DomainEvent
+		var cachedEvents []domain.DomainEvent
 		if err := es.cache.Get(ctx, cacheKey, &cachedEvents); err == nil {
 			es.logger.WithField("aggregate_id", aggregateID).Debug("Retrieved events from cache")
 			return cachedEvents, nil
@@ -133,9 +134,9 @@ func (es *EventStoreImpl) Get(ctx context.Context, aggregateID string, fromVersi
 	}
 	defer rows.Close()
 
-	var events []DomainEvent
+	var events []domain.DomainEvent
 	for rows.Next() {
-		var event DomainEvent
+		var event domain.DomainEvent
 		var eventDataJSON, metadataJSON []byte
 
 		err := rows.Scan(
@@ -191,7 +192,7 @@ func (es *EventStoreImpl) Get(ctx context.Context, aggregateID string, fromVersi
 }
 
 // GetAll retrieves all events since a specific timestamp
-func (es *EventStoreImpl) GetAll(ctx context.Context, fromTimestamp time.Time) ([]DomainEvent, error) {
+func (es *EventStoreImpl) GetAll(ctx context.Context, fromTimestamp time.Time) ([]domain.DomainEvent, error) {
 	if es.DB() == nil {
 		return nil, fmt.Errorf("no database connection available")
 	}
@@ -211,9 +212,9 @@ func (es *EventStoreImpl) GetAll(ctx context.Context, fromTimestamp time.Time) (
 	}
 	defer rows.Close()
 
-	var events []DomainEvent
+	var events []domain.DomainEvent
 	for rows.Next() {
-		var event DomainEvent
+		var event domain.DomainEvent
 		var eventDataJSON, metadataJSON []byte
 
 		err := rows.Scan(
@@ -261,7 +262,7 @@ func (es *EventStoreImpl) GetAll(ctx context.Context, fromTimestamp time.Time) (
 }
 
 // GetEventsByType retrieves events by type since a specific timestamp
-func (es *EventStoreImpl) GetEventsByType(ctx context.Context, eventType string, fromTimestamp time.Time) ([]DomainEvent, error) {
+func (es *EventStoreImpl) GetEventsByType(ctx context.Context, eventType string, fromTimestamp time.Time) ([]domain.DomainEvent, error) {
 	if es.DB() == nil {
 		return nil, fmt.Errorf("no database connection available")
 	}
@@ -281,9 +282,9 @@ func (es *EventStoreImpl) GetEventsByType(ctx context.Context, eventType string,
 	}
 	defer rows.Close()
 
-	var events []DomainEvent
+	var events []domain.DomainEvent
 	for rows.Next() {
-		var event DomainEvent
+		var event domain.DomainEvent
 		var eventDataJSON, metadataJSON []byte
 
 		err := rows.Scan(
@@ -332,7 +333,7 @@ func (es *EventStoreImpl) GetEventsByType(ctx context.Context, eventType string,
 }
 
 // StoreEvents stores multiple events atomically within a transaction
-func (es *EventStoreImpl) StoreEvents(ctx context.Context, events []DomainEvent) error {
+func (es *EventStoreImpl) StoreEvents(ctx context.Context, events []domain.DomainEvent) error {
 	if es.DB() == nil {
 		return fmt.Errorf("no database connection available")
 	}
@@ -516,12 +517,12 @@ func (es *EventStoreImpl) initializeTables(ctx context.Context) error {
 }
 
 // GetStatistics returns statistics about the event store
-func (es *EventStoreImpl) GetStatistics(ctx context.Context) (*EventStoreStatistics, error) {
+func (es *EventStoreImpl) GetStatistics(ctx context.Context) (*domain.EventStoreStatistics, error) {
 	if es.DB() == nil {
 		return nil, fmt.Errorf("no database connection available")
 	}
 
-	stats := &EventStoreStatistics{}
+	stats := &domain.EventStoreStatistics{}
 
 	// Get total events count
 	err := es.DB().QueryRow(ctx, "SELECT COUNT(*) FROM events").Scan(&stats.TotalEvents)
@@ -560,14 +561,4 @@ func (es *EventStoreImpl) GetStatistics(ctx context.Context) (*EventStoreStatist
 	}
 
 	return stats, nil
-}
-
-// EventStoreStatistics contains statistics about the event store
-type EventStoreStatistics struct {
-	TotalEvents      int64      `json:"total_events"`
-	UniqueAggregates int64      `json:"unique_aggregates"`
-	EventTypes       int64      `json:"event_types"`
-	TotalSnapshots   int64      `json:"total_snapshots"`
-	OldestEvent      *time.Time `json:"oldest_event,omitempty"`
-	NewestEvent      *time.Time `json:"newest_event,omitempty"`
 }

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -380,6 +381,28 @@ func ValidateEvent(event *BaseEvent) error {
 	}
 
 	return nil
+}
+
+// EventStore interface for storing and retrieving domain events
+type EventStore interface {
+	Store(ctx context.Context, event DomainEvent) error
+	StoreEvents(ctx context.Context, events []DomainEvent) error
+	Get(ctx context.Context, aggregateID string, fromVersion int64) ([]DomainEvent, error)
+	GetAll(ctx context.Context, fromTimestamp time.Time) ([]DomainEvent, error)
+	GetAggregateVersion(ctx context.Context, aggregateID string) (int64, error)
+	CreateSnapshot(ctx context.Context, aggregateID string, version int64, data interface{}) error
+	GetLatestSnapshot(ctx context.Context, aggregateID string) (interface{}, int64, error)
+	GetStatistics(ctx context.Context) (*EventStoreStatistics, error)
+}
+
+// EventStoreStatistics contains statistics about the event store
+type EventStoreStatistics struct {
+	TotalEvents      int64      `json:"total_events"`
+	UniqueAggregates int64      `json:"unique_aggregates"`
+	EventTypes       int64      `json:"event_types"`
+	TotalSnapshots   int64      `json:"total_snapshots"`
+	OldestEvent      *time.Time `json:"oldest_event,omitempty"`
+	NewestEvent      *time.Time `json:"newest_event,omitempty"`
 }
 
 // GetTopicName returns the recommended topic name for an event type

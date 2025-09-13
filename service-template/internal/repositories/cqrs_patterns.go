@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/cache"
 	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/database"
+	"github.com/uldercarrilho/cloudlab/platform/service-template/internal/domain"
 )
 
 // CQRSCoordinator manages Command Query Responsibility Segregation patterns
@@ -68,7 +70,7 @@ type CommandResult struct {
 	Success       bool                   `json:"success"`
 	Data          interface{}            `json:"data,omitempty"`
 	Error         string                 `json:"error,omitempty"`
-	Events        []DomainEvent          `json:"events,omitempty"`
+	Events        []domain.DomainEvent   `json:"events,omitempty"`
 	Metadata      map[string]interface{} `json:"metadata,omitempty"`
 	ExecutionTime time.Duration          `json:"execution_time"`
 	Timestamp     time.Time              `json:"timestamp"`
@@ -83,18 +85,6 @@ type QueryResult struct {
 	Count         int64                  `json:"count,omitempty"`
 	Metadata      map[string]interface{} `json:"metadata,omitempty"`
 	ExecutionTime time.Duration          `json:"execution_time"`
-	Timestamp     time.Time              `json:"timestamp"`
-}
-
-// DomainEvent represents a domain event in event sourcing
-type DomainEvent struct {
-	ID            string                 `json:"id"`
-	Type          string                 `json:"type"`
-	AggregateID   string                 `json:"aggregate_id"`
-	AggregateType string                 `json:"aggregate_type"`
-	Version       int64                  `json:"version"`
-	Data          interface{}            `json:"data"`
-	Metadata      map[string]interface{} `json:"metadata,omitempty"`
 	Timestamp     time.Time              `json:"timestamp"`
 }
 
@@ -125,7 +115,7 @@ type cqrsCoordinatorImpl struct {
 	readCache       cache.Cache
 	commandHandlers map[string]CommandHandler
 	queryHandlers   map[string]QueryHandler
-	eventStore      EventStore
+	eventStore      domain.EventStore
 	readModelSync   ReadModelSynchronizer
 	metrics         *CQRSMetrics
 	logger          *logrus.Logger
@@ -136,7 +126,7 @@ type cqrsCoordinatorImpl struct {
 func NewCQRSCoordinator(
 	writeDB *database.Manager,
 	readCache cache.Cache,
-	eventStore EventStore,
+	eventStore domain.EventStore,
 	logger *logrus.Logger,
 ) CQRSCoordinator {
 	coordinator := &cqrsCoordinatorImpl{
@@ -371,16 +361,9 @@ func (c *cqrsCoordinatorImpl) updateQueryMetrics(duration time.Duration, success
 	}
 }
 
-// EventStore interface for storing and retrieving domain events
-type EventStore interface {
-	Store(ctx context.Context, event DomainEvent) error
-	Get(ctx context.Context, aggregateID string, fromVersion int64) ([]DomainEvent, error)
-	GetAll(ctx context.Context, fromTimestamp time.Time) ([]DomainEvent, error)
-}
-
 // ReadModelSynchronizer interface for synchronizing read models
 type ReadModelSynchronizer interface {
-	SyncEvents(ctx context.Context, events []DomainEvent) error
+	SyncEvents(ctx context.Context, events []domain.DomainEvent) error
 	SyncAll(ctx context.Context) error
 }
 
@@ -388,7 +371,7 @@ type ReadModelSynchronizer interface {
 type readModelSynchronizerImpl struct {
 	writeDB    *database.Manager
 	readCache  cache.Cache
-	eventStore EventStore
+	eventStore domain.EventStore
 	logger     *logrus.Logger
 }
 
@@ -396,7 +379,7 @@ type readModelSynchronizerImpl struct {
 func NewReadModelSynchronizer(
 	writeDB *database.Manager,
 	readCache cache.Cache,
-	eventStore EventStore,
+	eventStore domain.EventStore,
 	logger *logrus.Logger,
 ) ReadModelSynchronizer {
 	return &readModelSynchronizerImpl{
@@ -408,7 +391,7 @@ func NewReadModelSynchronizer(
 }
 
 // SyncEvents synchronizes read models based on specific events
-func (s *readModelSynchronizerImpl) SyncEvents(ctx context.Context, events []DomainEvent) error {
+func (s *readModelSynchronizerImpl) SyncEvents(ctx context.Context, events []domain.DomainEvent) error {
 	for _, event := range events {
 		if err := s.syncSingleEvent(ctx, event); err != nil {
 			s.logger.WithError(err).WithField("event_id", event.ID).Warning("Failed to sync event")
@@ -431,7 +414,7 @@ func (s *readModelSynchronizerImpl) SyncAll(ctx context.Context) error {
 }
 
 // syncSingleEvent synchronizes a single event to read models
-func (s *readModelSynchronizerImpl) syncSingleEvent(ctx context.Context, event DomainEvent) error {
+func (s *readModelSynchronizerImpl) syncSingleEvent(ctx context.Context, event domain.DomainEvent) error {
 	// This is where specific read model updates would happen
 	// For now, just invalidate cache entries related to the aggregate
 	pattern := fmt.Sprintf("*%s*", event.AggregateID)
@@ -517,14 +500,14 @@ func (h *UserCommandHandler) Handle(ctx context.Context, cmd Command) (*CommandR
 		CommandID: cmd.GetID(),
 		Success:   true,
 		Data:      "Command processed successfully",
-		Events: []DomainEvent{
+		Events: []domain.DomainEvent{
 			{
 				ID:            uuid.New().String(),
 				Type:          "UserCommandProcessed",
 				AggregateID:   cmd.GetID(),
 				AggregateType: "User",
 				Version:       1,
-				Data:          cmd.GetData(),
+				Data:          json.RawMessage(fmt.Sprintf(`"%v"`, cmd.GetData())),
 				Timestamp:     time.Now(),
 			},
 		},
