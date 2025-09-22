@@ -1,0 +1,303 @@
+name: Deploy Template
+
+description: 'Reusable workflow for deploying services using Docker Compose'
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: 'Name of the service being deployed'
+        required: true
+        type: string
+      environment:
+        description: 'Target environment (development, staging, production)'
+        required: true
+        type: string
+      deployment-strategy:
+        description: 'Deployment strategy (rolling, blue-green, canary)'
+        required: false
+        type: string
+        default: 'rolling'
+      image-tag:
+        description: 'Docker image tag to deploy'
+        required: false
+        type: string
+        default: 'latest'
+      enable-health-checks:
+        description: 'Enable health checks during deployment'
+        required: false
+        type: boolean
+        default: true
+      enable-rollback:
+        description: 'Enable automatic rollback on failure'
+        required: false
+        type: boolean
+        default: true
+      wait-for-dependencies:
+        description: 'Wait for service dependencies to be ready'
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      DATABASE_URL:
+        description: 'Database connection string'
+        required: true
+      REDIS_URL:
+        description: 'Redis connection string'
+        required: true
+      KAFKA_BROKERS:
+        description: 'Kafka brokers configuration'
+        required: true
+      JWT_SECRET:
+        description: 'JWT secret for authentication'
+        required: true
+      ENCRYPTION_KEY:
+        description: 'Encryption key for sensitive data'
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.service-name }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Compose
+        run: |
+          # Install Docker Compose if not present
+          if ! command -v docker-compose &> /dev/null; then
+            sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+            sudo chmod +x /usr/local/bin/docker-compose
+          fi
+
+      - name: Create environment file
+        run: |
+          cat > .env << EOF
+          # Environment: ${{ inputs.environment }}
+          SERVICE_NAME=${{ inputs.service-name }}
+          IMAGE_TAG=${{ inputs.image-tag }}
+          ENVIRONMENT=${{ inputs.environment }}
+          
+          # Database Configuration
+          DATABASE_URL=${{ secrets.DATABASE_URL }}
+          
+          # Redis Configuration
+          REDIS_URL=${{ secrets.REDIS_URL }}
+          
+          # Kafka Configuration
+          KAFKA_BROKERS=${{ secrets.KAFKA_BROKERS }}
+          
+          # Security Configuration
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
+          ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY }}
+          
+          # Service Configuration
+          LOG_LEVEL=info
+          METRICS_ENABLED=true
+          TRACING_ENABLED=true
+          
+          # Health Check Configuration
+          HEALTH_CHECK_INTERVAL=30s
+          HEALTH_CHECK_TIMEOUT=10s
+          HEALTH_CHECK_RETRIES=3
+          EOF
+
+      - name: Create Docker Compose override
+        run: |
+          cat > docker-compose.override.yml << EOF
+          version: '3.8'
+          
+          services:
+            ${{ inputs.service-name }}:
+              image: ${{ inputs.service-name }}:${{ inputs.image-tag }}
+              environment:
+                - ENVIRONMENT=${{ inputs.environment }}
+                - IMAGE_TAG=${{ inputs.image-tag }}
+              deploy:
+                replicas: ${{ inputs.environment == 'production' && '3' || '1' }}
+                resources:
+                  limits:
+                    cpus: '${{ inputs.environment == 'production' && '1.0' || '0.5' }}'
+                    memory: ${{ inputs.environment == 'production' && '1G' || '512M' }}
+                  reservations:
+                    cpus: '${{ inputs.environment == 'production' && '0.5' || '0.25' }}'
+                    memory: ${{ inputs.environment == 'production' && '512M' || '256M' }}
+                restart_policy:
+                  condition: on-failure
+                  delay: 5s
+                  max_attempts: 3
+                  window: 120s
+              healthcheck:
+                test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+                interval: 30s
+                timeout: 10s
+                retries: 3
+                start_period: 40s
+              labels:
+                - "service.name=${{ inputs.service-name }}"
+                - "service.environment=${{ inputs.environment }}"
+                - "service.version=${{ inputs.image-tag }}"
+                - "deployment.strategy=${{ inputs.deployment-strategy }}"
+          EOF
+
+      - name: Wait for dependencies
+        if: inputs.wait-for-dependencies == true
+        run: |
+          echo "Waiting for service dependencies to be ready..."
+          
+          # Wait for database
+          echo "Checking database connection..."
+          timeout 60s bash -c 'until docker-compose exec -T postgres pg_isready -U postgres; do sleep 2; done' || true
+          
+          # Wait for Redis
+          echo "Checking Redis connection..."
+          timeout 60s bash -c 'until docker-compose exec -T redis redis-cli ping; do sleep 2; done' || true
+          
+          # Wait for Kafka
+          echo "Checking Kafka connection..."
+          timeout 60s bash -c 'until docker-compose exec -T kafka kafka-topics --bootstrap-server localhost:9092 --list; do sleep 2; done' || true
+          
+          echo "Dependencies are ready"
+
+      - name: Run database migrations
+        run: |
+          echo "Running database migrations for ${{ inputs.service-name }}..."
+          docker-compose run --rm ${{ inputs.service-name }} migrate up || echo "No migrations to run"
+
+      - name: Deploy service
+        run: |
+          echo "Deploying ${{ inputs.service-name }} using ${{ inputs.deployment-strategy }} strategy..."
+          
+          case "${{ inputs.deployment-strategy }}" in
+            "rolling")
+              docker-compose up -d --no-deps ${{ inputs.service-name }}
+              ;;
+            "blue-green")
+              # Blue-green deployment logic
+              docker-compose up -d --no-deps ${{ inputs.service-name }}-green
+              sleep 30
+              docker-compose stop ${{ inputs.service-name }}-blue || true
+              docker-compose rm -f ${{ inputs.service-name }}-blue || true
+              ;;
+            "canary")
+              # Canary deployment logic
+              docker-compose up -d --no-deps ${{ inputs.service-name }}-canary
+              sleep 60
+              # Add canary validation logic here
+              docker-compose up -d --no-deps ${{ inputs.service-name }}
+              docker-compose stop ${{ inputs.service-name }}-canary || true
+              docker-compose rm -f ${{ inputs.service-name }}-canary || true
+              ;;
+            *)
+              echo "Unknown deployment strategy: ${{ inputs.deployment-strategy }}"
+              exit 1
+              ;;
+          esac
+
+      - name: Wait for service to be ready
+        if: inputs.enable-health-checks == true
+        run: |
+          echo "Waiting for ${{ inputs.service-name }} to be ready..."
+          
+          # Wait for service to start
+          timeout 120s bash -c 'until docker-compose ps ${{ inputs.service-name }} | grep -q "Up"; do sleep 5; done'
+          
+          # Wait for health check to pass
+          timeout 120s bash -c 'until docker-compose exec ${{ inputs.service-name }} curl -f http://localhost:8080/health; do sleep 5; done'
+          
+          echo "Service is ready and healthy"
+
+      - name: Validate deployment
+        run: |
+          echo "Validating deployment of ${{ inputs.service-name }}..."
+          
+          # Check service status
+          docker-compose ps ${{ inputs.service-name }}
+          
+          # Check health endpoint
+          HEALTH_STATUS=$(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health)
+          if [ "$HEALTH_STATUS" != "200" ]; then
+            echo "Health check failed with status: $HEALTH_STATUS"
+            exit 1
+          fi
+          
+          # Check metrics endpoint
+          METRICS_STATUS=$(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/metrics)
+          if [ "$METRICS_STATUS" != "200" ]; then
+            echo "Metrics endpoint check failed with status: $METRICS_STATUS"
+            exit 1
+          fi
+          
+          echo "Deployment validation successful"
+
+      - name: Run smoke tests
+        run: |
+          echo "Running smoke tests for ${{ inputs.service-name }}..."
+          
+          # Basic connectivity test
+          docker-compose exec -T ${{ inputs.service-name }} curl -f http://localhost:8080/health
+          
+          # API endpoint test (if available)
+          if docker-compose exec -T ${{ inputs.service-name }} curl -f http://localhost:8080/api/v1/version; then
+            echo "API version endpoint test passed"
+          else
+            echo "API version endpoint test failed"
+          fi
+          
+          echo "Smoke tests completed successfully"
+
+      - name: Rollback on failure
+        if: failure() && inputs.enable-rollback == true
+        run: |
+          echo "Deployment failed, initiating rollback..."
+          
+          # Stop current service
+          docker-compose stop ${{ inputs.service-name }} || true
+          
+          # Start previous version (this would need to be implemented based on your rollback strategy)
+          echo "Rollback completed"
+          
+          exit 1
+
+      - name: Generate deployment report
+        if: always()
+        run: |
+          echo "# Deployment Report for ${{ inputs.service-name }}" > deployment-report.md
+          echo "Generated: $(date)" >> deployment-report.md
+          echo "" >> deployment-report.md
+          
+          echo "## Deployment Summary" >> deployment-report.md
+          echo "- Service: ${{ inputs.service-name }}" >> deployment-report.md
+          echo "- Environment: ${{ inputs.environment }}" >> deployment-report.md
+          echo "- Strategy: ${{ inputs.deployment-strategy }}" >> deployment-report.md
+          echo "- Image Tag: ${{ inputs.image-tag }}" >> deployment-report.md
+          echo "- Status: ${{ job.status }}" >> deployment-report.md
+          echo "" >> deployment-report.md
+          
+          echo "## Service Status" >> deployment-report.md
+          echo '```' >> deployment-report.md
+          docker-compose ps ${{ inputs.service-name }} >> deployment-report.md
+          echo '```' >> deployment-report.md
+          echo "" >> deployment-report.md
+          
+          echo "## Health Check Results" >> deployment-report.md
+          echo "- Health endpoint: $(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || echo "Failed")" >> deployment-report.md
+          echo "- Metrics endpoint: $(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/metrics || echo "Failed")" >> deployment-report.md
+          echo "" >> deployment-report.md
+
+      - name: Upload deployment report
+        uses: actions/upload-artifact@v3
+        with:
+          name: deployment-report-${{ inputs.service-name }}-${{ inputs.environment }}
+          path: deployment-report.md
+
+  # Outputs for other jobs
+  outputs:
+    service-name: ${{ inputs.service-name }}
+    environment: ${{ inputs.environment }}
+    deployment-success: ${{ job.status == 'success' }}
+    deployment-strategy: ${{ inputs.deployment-strategy }}

@@ -1,0 +1,202 @@
+# Development Environment Configuration
+# This file defines the configuration for the development environment
+
+name: Development Environment
+
+# Environment variables for development
+env:
+  ENVIRONMENT: development
+  LOG_LEVEL: debug
+  METRICS_ENABLED: true
+  TRACING_ENABLED: true
+  DEBUG_MODE: true
+  
+  # Database Configuration
+  DB_HOST: localhost
+  DB_PORT: 5432
+  DB_NAME: cloudlab_dev
+  DB_USER: postgres
+  DB_PASSWORD: postgres
+  DB_SSL_MODE: disable
+  DB_MAX_CONNECTIONS: 10
+  DB_MAX_IDLE_CONNECTIONS: 5
+  DB_CONNECTION_MAX_LIFETIME: 1h
+  
+  # Redis Configuration
+  REDIS_HOST: localhost
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ""
+  REDIS_DB: 0
+  REDIS_POOL_SIZE: 10
+  
+  # Kafka Configuration
+  KAFKA_BROKERS: localhost:9092
+  KAFKA_GROUP_ID: cloudlab-dev
+  KAFKA_AUTO_OFFSET_RESET: earliest
+  KAFKA_ENABLE_AUTO_COMMIT: true
+  KAFKA_SESSION_TIMEOUT_MS: 30000
+  
+  # Service Configuration
+  SERVICE_PORT: 8080
+  GRPC_PORT: 9090
+  HEALTH_CHECK_INTERVAL: 30s
+  HEALTH_CHECK_TIMEOUT: 10s
+  HEALTH_CHECK_RETRIES: 3
+  
+  # Security Configuration (Development only - not for production)
+  JWT_SECRET: dev-jwt-secret-key-not-for-production
+  ENCRYPTION_KEY: dev-encryption-key-32-chars-long
+  CORS_ALLOWED_ORIGINS: "*"
+  CORS_ALLOWED_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+  CORS_ALLOWED_HEADERS: "*"
+  
+  # Monitoring Configuration
+  PROMETHEUS_ENABLED: true
+  PROMETHEUS_PORT: 9091
+  JAEGER_ENABLED: true
+  JAEGER_ENDPOINT: http://localhost:14268/api/traces
+  JAEGER_SERVICE_NAME: cloudlab-dev
+  
+  # Feature Flags
+  FEATURE_ANALYTICS_ENABLED: true
+  FEATURE_SEARCH_ENABLED: true
+  FEATURE_CACHING_ENABLED: true
+  FEATURE_RATE_LIMITING_ENABLED: false
+  FEATURE_CIRCUIT_BREAKER_ENABLED: false
+  
+  # Performance Configuration
+  CACHE_TTL: 300s
+  CACHE_MAX_SIZE: 1000
+  REQUEST_TIMEOUT: 30s
+  CONNECTION_TIMEOUT: 10s
+  
+  # Development-specific settings
+  HOT_RELOAD: true
+  AUTO_MIGRATE: true
+  SEED_DATA: true
+  MOCK_EXTERNAL_SERVICES: true
+
+# Resource limits for development
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Health check configuration
+health_checks:
+  liveness:
+    path: /health
+    port: 8080
+    initial_delay: 30s
+    period: 10s
+    timeout: 5s
+    failure_threshold: 3
+  readiness:
+    path: /ready
+    port: 8080
+    initial_delay: 5s
+    period: 5s
+    timeout: 3s
+    failure_threshold: 3
+
+# Service dependencies for development
+dependencies:
+  - name: postgres
+    type: database
+    required: true
+    health_check: "pg_isready -U postgres"
+  - name: redis
+    type: cache
+    required: true
+    health_check: "redis-cli ping"
+  - name: kafka
+    type: message_queue
+    required: true
+    health_check: "kafka-topics --bootstrap-server localhost:9092 --list"
+  - name: prometheus
+    type: monitoring
+    required: false
+    health_check: "curl -f http://localhost:9090/-/healthy"
+  - name: jaeger
+    type: tracing
+    required: false
+    health_check: "curl -f http://localhost:16686/"
+
+# Deployment configuration
+deployment:
+  strategy: rolling
+  replicas: 1
+  update_period: 10s
+  max_unavailable: 0
+  max_surge: 1
+  
+  # Development-specific deployment settings
+  auto_restart: true
+  watch_files: true
+  hot_reload: true
+
+# Security configuration for development
+security:
+  # Development-only settings - NOT for production
+  disable_auth: false
+  allow_insecure_connections: true
+  skip_ssl_verification: true
+  debug_mode: true
+  
+  # Rate limiting (disabled in development)
+  rate_limiting:
+    enabled: false
+    requests_per_minute: 1000
+    burst_size: 100
+  
+  # CORS settings (permissive for development)
+  cors:
+    enabled: true
+    allow_credentials: true
+    max_age: 86400
+
+# Logging configuration
+logging:
+  level: debug
+  format: json
+  output: stdout
+  include_timestamp: true
+  include_level: true
+  include_service: true
+  include_trace_id: true
+  
+  # Development-specific logging
+  log_requests: true
+  log_responses: true
+  log_sql_queries: true
+  log_grpc_calls: true
+
+# Metrics configuration
+metrics:
+  enabled: true
+  port: 9091
+  path: /metrics
+  include_system_metrics: true
+  include_business_metrics: true
+  include_custom_metrics: true
+  
+  # Development-specific metrics
+  debug_metrics: true
+  verbose_metrics: true
+
+# Tracing configuration
+tracing:
+  enabled: true
+  service_name: cloudlab-dev
+  endpoint: http://localhost:14268/api/traces
+  sampling_rate: 1.0  # 100% sampling in development
+  include_grpc: true
+  include_http: true
+  include_database: true
+  
+  # Development-specific tracing
+  debug_traces: true
+  log_traces: true

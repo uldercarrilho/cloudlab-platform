@@ -1,0 +1,168 @@
+name: Build and Test Template
+
+description: 'Reusable workflow for building and testing Go microservices'
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: 'Name of the service being built'
+        required: true
+        type: string
+      go-version:
+        description: 'Go version to use for building'
+        required: false
+        type: string
+        default: '1.25'
+      test-timeout:
+        description: 'Timeout for test execution in minutes'
+        required: false
+        type: string
+        default: '10'
+      coverage-threshold:
+        description: 'Minimum code coverage percentage required'
+        required: false
+        type: string
+        default: '80'
+      enable-integration-tests:
+        description: 'Whether to run integration tests'
+        required: false
+        type: boolean
+        default: true
+      enable-e2e-tests:
+        description: 'Whether to run end-to-end tests'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      DATABASE_URL:
+        description: 'Database connection string for integration tests'
+        required: false
+      REDIS_URL:
+        description: 'Redis connection string for integration tests'
+        required: false
+      KAFKA_BROKERS:
+        description: 'Kafka brokers for integration tests'
+        required: false
+
+jobs:
+  build-and-test:
+    name: Build and Test ${{ inputs.service-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+
+      - name: Cache Go modules
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Install dependencies
+        run: |
+          go mod download
+          go mod verify
+
+      - name: Run linters
+        run: |
+          # Install golangci-lint if not present
+          if ! command -v golangci-lint &> /dev/null; then
+            curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.5.0
+          fi
+          
+          # Run linters
+          golangci-lint run --timeout=5m --verbose
+
+      - name: Format check
+        run: |
+          if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
+            echo "Code is not formatted. Run 'gofmt -s -w .' to fix."
+            gofmt -s -l .
+            exit 1
+          fi
+
+      - name: Run unit tests
+        run: |
+          go test -v -race -coverprofile=coverage.out -timeout=${{ inputs.test-timeout }}m ./...
+        env:
+          CGO_ENABLED: 1
+
+      - name: Generate coverage report
+        run: |
+          go tool cover -html=coverage.out -o coverage.html
+          go tool cover -func=coverage.out
+
+      - name: Check coverage threshold
+        run: |
+          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+          THRESHOLD=${{ inputs.coverage-threshold }}
+          if (( $(echo "$COVERAGE < $THRESHOLD" | bc -l) )); then
+            echo "Coverage $COVERAGE% is below threshold $THRESHOLD%"
+            exit 1
+          fi
+          echo "Coverage $COVERAGE% meets threshold $THRESHOLD%"
+
+      - name: Run integration tests
+        if: inputs.enable-integration-tests == true
+        run: |
+          go test -v -tags=integration -timeout=${{ inputs.test-timeout }}m ./test/integration/...
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          KAFKA_BROKERS: ${{ secrets.KAFKA_BROKERS }}
+          CGO_ENABLED: 1
+
+      - name: Run end-to-end tests
+        if: inputs.enable-e2e-tests == true
+        run: |
+          go test -v -tags=e2e -timeout=${{ inputs.test-timeout }}m ./test/e2e/...
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          KAFKA_BROKERS: ${{ secrets.KAFKA_BROKERS }}
+          CGO_ENABLED: 1
+
+      - name: Build service binary
+        run: |
+          CGO_ENABLED=0 go build -ldflags="-w -s" -o bin/${{ inputs.service-name }} ./cmd/server
+
+      - name: Test binary
+        run: |
+          ./bin/${{ inputs.service-name }} --help || true
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v3
+        with:
+          name: coverage-report-${{ inputs.service-name }}
+          path: |
+            coverage.out
+            coverage.html
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-results-${{ inputs.service-name }}
+          path: |
+            bin/
+            test-results.xml
+
+  # Outputs for other jobs
+  outputs:
+    service-name: ${{ inputs.service-name }}
+    go-version: ${{ inputs.go-version }}
+    test-success: ${{ job.status == 'success' }}

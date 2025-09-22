@@ -1,0 +1,254 @@
+# Production Environment Configuration
+# This file defines the configuration for the production environment
+
+name: Production Environment
+
+# Environment variables for production
+env:
+  ENVIRONMENT: production
+  LOG_LEVEL: warn
+  METRICS_ENABLED: true
+  TRACING_ENABLED: true
+  DEBUG_MODE: false
+  
+  # Database Configuration
+  DB_HOST: prod-db.cloudlab.internal
+  DB_PORT: 5432
+  DB_NAME: cloudlab_production
+  DB_USER: cloudlab_production
+  DB_PASSWORD: ${DB_PASSWORD}
+  DB_SSL_MODE: require
+  DB_MAX_CONNECTIONS: 50
+  DB_MAX_IDLE_CONNECTIONS: 25
+  DB_CONNECTION_MAX_LIFETIME: 4h
+  
+  # Redis Configuration
+  REDIS_HOST: prod-redis.cloudlab.internal
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_DB: 0
+  REDIS_POOL_SIZE: 50
+  REDIS_TLS_ENABLED: true
+  
+  # Kafka Configuration
+  KAFKA_BROKERS: prod-kafka.cloudlab.internal:9092
+  KAFKA_GROUP_ID: cloudlab-production
+  KAFKA_AUTO_OFFSET_RESET: latest
+  KAFKA_ENABLE_AUTO_COMMIT: true
+  KAFKA_SESSION_TIMEOUT_MS: 30000
+  KAFKA_SECURITY_PROTOCOL: SASL_SSL
+  KAFKA_SASL_MECHANISM: PLAIN
+  
+  # Service Configuration
+  SERVICE_PORT: 8080
+  GRPC_PORT: 9090
+  HEALTH_CHECK_INTERVAL: 30s
+  HEALTH_CHECK_TIMEOUT: 10s
+  HEALTH_CHECK_RETRIES: 3
+  
+  # Security Configuration
+  JWT_SECRET: ${JWT_SECRET}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  CORS_ALLOWED_ORIGINS: "https://cloudlab.com,https://api.cloudlab.com"
+  CORS_ALLOWED_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+  CORS_ALLOWED_HEADERS: "Content-Type,Authorization,X-Requested-With"
+  
+  # Monitoring Configuration
+  PROMETHEUS_ENABLED: true
+  PROMETHEUS_PORT: 9091
+  JAEGER_ENABLED: true
+  JAEGER_ENDPOINT: http://prod-jaeger.cloudlab.internal:14268/api/traces
+  JAEGER_SERVICE_NAME: cloudlab-production
+  
+  # Feature Flags
+  FEATURE_ANALYTICS_ENABLED: true
+  FEATURE_SEARCH_ENABLED: true
+  FEATURE_CACHING_ENABLED: true
+  FEATURE_RATE_LIMITING_ENABLED: true
+  FEATURE_CIRCUIT_BREAKER_ENABLED: true
+  
+  # Performance Configuration
+  CACHE_TTL: 1800s
+  CACHE_MAX_SIZE: 10000
+  REQUEST_TIMEOUT: 30s
+  CONNECTION_TIMEOUT: 10s
+  
+  # Production-specific settings
+  HOT_RELOAD: false
+  AUTO_MIGRATE: false
+  SEED_DATA: false
+  MOCK_EXTERNAL_SERVICES: false
+
+# Resource limits for production
+resources:
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+# Health check configuration
+health_checks:
+  liveness:
+    path: /health
+    port: 8080
+    initial_delay: 60s
+    period: 10s
+    timeout: 5s
+    failure_threshold: 3
+  readiness:
+    path: /ready
+    port: 8080
+    initial_delay: 30s
+    period: 5s
+    timeout: 3s
+    failure_threshold: 3
+
+# Service dependencies for production
+dependencies:
+  - name: postgres
+    type: database
+    required: true
+    health_check: "pg_isready -U cloudlab_production"
+  - name: redis
+    type: cache
+    required: true
+    health_check: "redis-cli ping"
+  - name: kafka
+    type: message_queue
+    required: true
+    health_check: "kafka-topics --bootstrap-server prod-kafka.cloudlab.internal:9092 --list"
+  - name: prometheus
+    type: monitoring
+    required: true
+    health_check: "curl -f http://prod-prometheus.cloudlab.internal:9090/-/healthy"
+  - name: jaeger
+    type: tracing
+    required: true
+    health_check: "curl -f http://prod-jaeger.cloudlab.internal:16686/"
+
+# Deployment configuration
+deployment:
+  strategy: blue-green
+  replicas: 3
+  update_period: 60s
+  max_unavailable: 1
+  max_surge: 1
+  
+  # Production-specific deployment settings
+  auto_restart: true
+  watch_files: false
+  hot_reload: false
+
+# Security configuration for production
+security:
+  # Production security settings
+  disable_auth: false
+  allow_insecure_connections: false
+  skip_ssl_verification: false
+  debug_mode: false
+  
+  # Rate limiting
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 10000
+    burst_size: 1000
+  
+  # CORS settings
+  cors:
+    enabled: true
+    allow_credentials: true
+    max_age: 3600
+
+# Logging configuration
+logging:
+  level: warn
+  format: json
+  output: stdout
+  include_timestamp: true
+  include_level: true
+  include_service: true
+  include_trace_id: true
+  
+  # Production-specific logging
+  log_requests: false
+  log_responses: false
+  log_sql_queries: false
+  log_grpc_calls: false
+
+# Metrics configuration
+metrics:
+  enabled: true
+  port: 9091
+  path: /metrics
+  include_system_metrics: true
+  include_business_metrics: true
+  include_custom_metrics: true
+  
+  # Production-specific metrics
+  debug_metrics: false
+  verbose_metrics: false
+
+# Tracing configuration
+tracing:
+  enabled: true
+  service_name: cloudlab-production
+  endpoint: http://prod-jaeger.cloudlab.internal:14268/api/traces
+  sampling_rate: 0.01  # 1% sampling in production
+  include_grpc: true
+  include_http: true
+  include_database: true
+  
+  # Production-specific tracing
+  debug_traces: false
+  log_traces: false
+
+# Load balancing configuration
+load_balancer:
+  enabled: true
+  algorithm: least_connections
+  health_check:
+    enabled: true
+    interval: 5s
+    timeout: 3s
+    healthy_threshold: 2
+    unhealthy_threshold: 3
+
+# Auto-scaling configuration
+autoscaling:
+  enabled: true
+  min_replicas: 3
+  max_replicas: 50
+  target_cpu_utilization: 60
+  target_memory_utilization: 70
+  scale_up_cooldown: 300s
+  scale_down_cooldown: 600s
+
+# High availability configuration
+high_availability:
+  enabled: true
+  multi_zone: true
+  backup_strategy: daily
+  disaster_recovery: enabled
+  rto: 300s  # Recovery Time Objective
+  rpo: 60s   # Recovery Point Objective
+
+# Performance optimization
+performance:
+  connection_pooling: true
+  query_optimization: true
+  caching_strategy: aggressive
+  compression: enabled
+  keep_alive: enabled
+  tcp_nodelay: true
+
+# Compliance and auditing
+compliance:
+  audit_logging: enabled
+  data_retention: 7y
+  encryption_at_rest: enabled
+  encryption_in_transit: enabled
+  pci_dss_compliance: enabled
+  gdpr_compliance: enabled
+  soc2_compliance: enabled

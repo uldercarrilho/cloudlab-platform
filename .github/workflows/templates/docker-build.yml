@@ -1,0 +1,223 @@
+name: Docker Build Template
+
+description: 'Reusable workflow for building and pushing Docker images'
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: 'Name of the service being built'
+        required: true
+        type: string
+      dockerfile-path:
+        description: 'Path to Dockerfile'
+        required: false
+        type: string
+        default: './deployments/docker/Dockerfile'
+      context-path:
+        description: 'Build context path'
+        required: false
+        type: string
+        default: '.'
+      registry:
+        description: 'Container registry URL'
+        required: false
+        type: string
+        default: 'docker.io'
+      image-tag:
+        description: 'Image tag to use'
+        required: false
+        type: string
+        default: 'latest'
+      enable-multiarch:
+        description: 'Enable multi-architecture builds'
+        required: false
+        type: boolean
+        default: false
+      enable-signing:
+        description: 'Enable image signing'
+        required: false
+        type: boolean
+        default: false
+      build-args:
+        description: 'Additional build arguments (JSON format)'
+        required: false
+        type: string
+        default: '{}'
+    secrets:
+      REGISTRY_USERNAME:
+        description: 'Container registry username'
+        required: true
+      REGISTRY_PASSWORD:
+        description: 'Container registry password or token'
+        required: true
+      COSIGN_PRIVATE_KEY:
+        description: 'Cosign private key for image signing'
+        required: false
+      COSIGN_PASSWORD:
+        description: 'Cosign password for image signing'
+        required: false
+
+jobs:
+  docker-build:
+    name: Build Docker Image ${{ inputs.service-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: |
+            image=moby/buildkit:buildx-stable-1
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ inputs.registry }}/${{ inputs.service-name }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ inputs.image-tag }},enable={{is_default_branch}}
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: Cache Go modules
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Install dependencies
+        run: |
+          go mod download
+          go mod verify
+
+      - name: Build Go binary
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -ldflags="-w -s -X main.version=${{ github.sha }}" \
+            -o bin/${{ inputs.service-name }} \
+            ./cmd/server
+
+      - name: Parse build args
+        id: build-args
+        run: |
+          echo "build-args<<EOF" >> $GITHUB_OUTPUT
+          echo ${{ inputs.build-args }} >> $GITHUB_OUTPUT
+          echo "EOF"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ inputs.context-path }}
+          file: ${{ inputs.dockerfile-path }}
+          platforms: ${{ inputs.enable-multiarch == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            SERVICE_NAME=${{ inputs.service-name }}
+            VERSION=${{ github.sha }}
+            BUILD_DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+            VCS_REF=${{ github.sha }}
+            VCS_URL=${{ github.server_url }}/${{ github.repository }}
+            ${{ steps.build-args.outputs.build-args }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Set up Cosign
+        if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+        uses: sigstore/cosign-installer@v3.1.0
+
+      - name: Sign container image
+        if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+        run: |
+          echo "${{ secrets.COSIGN_PRIVATE_KEY }}" > cosign.key
+          cosign sign --key cosign.key ${{ inputs.registry }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+        env:
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+
+      - name: Verify image signature
+        if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+        run: |
+          cosign verify --key cosign.pub ${{ inputs.registry }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+
+      - name: Generate image digest
+        id: image-digest
+        run: |
+          echo "digest=${{ steps.build.outputs.digest }}" >> $GITHUB_OUTPUT
+          echo "image=${{ inputs.registry }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}" >> $GITHUB_OUTPUT
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ inputs.registry }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v2
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Generate build report
+        run: |
+          echo "# Docker Build Report for ${{ inputs.service-name }}" > docker-build-report.md
+          echo "Generated: $(date)" >> docker-build-report.md
+          echo "" >> docker-build-report.md
+          
+          echo "## Build Summary" >> docker-build-report.md
+          echo "- Service: ${{ inputs.service-name }}" >> docker-build-report.md
+          echo "- Registry: ${{ inputs.registry }}" >> docker-build-report.md
+          echo "- Image: ${{ steps.image-digest.outputs.image }}" >> docker-build-report.md
+          echo "- Digest: ${{ steps.image-digest.outputs.digest }}" >> docker-build-report.md
+          echo "- Multi-arch: ${{ inputs.enable-multiarch }}" >> docker-build-report.md
+          echo "- Signed: ${{ inputs.enable-signing }}" >> docker-build-report.md
+          echo "" >> docker-build-report.md
+          
+          echo "## Tags" >> docker-build-report.md
+          echo '```' >> docker-build-report.md
+          echo "${{ steps.meta.outputs.tags }}" >> docker-build-report.md
+          echo '```' >> docker-build-report.md
+          echo "" >> docker-build-report.md
+          
+          echo "## Build Arguments" >> docker-build-report.md
+          echo '```json' >> docker-build-report.md
+          echo "${{ inputs.build-args }}" >> docker-build-report.md
+          echo '```' >> docker-build-report.md
+
+      - name: Upload build report
+        uses: actions/upload-artifact@v3
+        with:
+          name: docker-build-report-${{ inputs.service-name }}
+          path: docker-build-report.md
+
+  # Outputs for other jobs
+  outputs:
+    service-name: ${{ inputs.service-name }}
+    image-digest: ${{ steps.image-digest.outputs.digest }}
+    image-url: ${{ steps.image-digest.outputs.image }}
+    build-success: ${{ job.status == 'success' }}

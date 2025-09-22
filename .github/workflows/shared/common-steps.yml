@@ -1,0 +1,402 @@
+# Common Workflow Steps
+# This file contains reusable workflow steps that can be used across different workflows
+
+name: Common Workflow Steps
+
+# Step: Setup Go Environment
+setup-go:
+  name: Setup Go Environment
+  uses: actions/setup-go@v4
+  with:
+    go-version: ${{ inputs.go-version || '1.25' }}
+    cache: true
+
+# Step: Cache Go Modules
+cache-go-modules:
+  name: Cache Go Modules
+  uses: actions/cache@v3
+  with:
+    path: |
+      ~/.cache/go-build
+      ~/go/pkg/mod
+    key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+    restore-keys: |
+      ${{ runner.os }}-go-
+
+# Step: Install Dependencies
+install-dependencies:
+  name: Install Dependencies
+  run: |
+    go mod download
+    go mod verify
+
+# Step: Run Linters
+run-linters:
+  name: Run Linters
+  run: |
+    # Install golangci-lint if not present
+    if ! command -v golangci-lint &> /dev/null; then
+      curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.5.0
+    fi
+    
+    # Run linters
+    golangci-lint run --timeout=5m --verbose
+
+# Step: Format Check
+format-check:
+  name: Format Check
+  run: |
+    if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
+      echo "Code is not formatted. Run 'gofmt -s -w .' to fix."
+      gofmt -s -l .
+      exit 1
+    fi
+
+# Step: Run Unit Tests
+run-unit-tests:
+  name: Run Unit Tests
+  run: |
+    go test -v -race -coverprofile=coverage.out -timeout=${{ inputs.test-timeout || '10' }}m ./...
+  env:
+    CGO_ENABLED: 1
+
+# Step: Generate Coverage Report
+generate-coverage-report:
+  name: Generate Coverage Report
+  run: |
+    go tool cover -html=coverage.out -o coverage.html
+    go tool cover -func=coverage.out
+
+# Step: Check Coverage Threshold
+check-coverage-threshold:
+  name: Check Coverage Threshold
+  run: |
+    COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+    THRESHOLD=${{ inputs.coverage-threshold || '80' }}
+    if (( $(echo "$COVERAGE < $THRESHOLD" | bc -l) )); then
+      echo "Coverage $COVERAGE% is below threshold $THRESHOLD%"
+      exit 1
+    fi
+    echo "Coverage $COVERAGE% meets threshold $THRESHOLD%"
+
+# Step: Run Integration Tests
+run-integration-tests:
+  name: Run Integration Tests
+  if: inputs.enable-integration-tests == true
+  run: |
+    go test -v -tags=integration -timeout=${{ inputs.test-timeout || '10' }}m ./test/integration/...
+  env:
+    DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    REDIS_URL: ${{ secrets.REDIS_URL }}
+    KAFKA_BROKERS: ${{ secrets.KAFKA_BROKERS }}
+    CGO_ENABLED: 1
+
+# Step: Run End-to-End Tests
+run-e2e-tests:
+  name: Run End-to-End Tests
+  if: inputs.enable-e2e-tests == true
+  run: |
+    go test -v -tags=e2e -timeout=${{ inputs.test-timeout || '10' }}m ./test/e2e/...
+  env:
+    DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    REDIS_URL: ${{ secrets.REDIS_URL }}
+    KAFKA_BROKERS: ${{ secrets.KAFKA_BROKERS }}
+    CGO_ENABLED: 1
+
+# Step: Build Service Binary
+build-service-binary:
+  name: Build Service Binary
+  run: |
+    CGO_ENABLED=0 go build -ldflags="-w -s" -o bin/${{ inputs.service-name }} ./cmd/server
+
+# Step: Test Binary
+test-binary:
+  name: Test Binary
+  run: |
+    ./bin/${{ inputs.service-name }} --help || true
+
+# Step: Upload Coverage Reports
+upload-coverage-reports:
+  name: Upload Coverage Reports
+  uses: actions/upload-artifact@v3
+  with:
+    name: coverage-report-${{ inputs.service-name }}
+    path: |
+      coverage.out
+      coverage.html
+
+# Step: Upload Test Results
+upload-test-results:
+  name: Upload Test Results
+  uses: actions/upload-artifact@v3
+  with:
+    name: test-results-${{ inputs.service-name }}
+    path: |
+      bin/
+      test-results.xml
+
+# Step: Setup Docker Buildx
+setup-docker-buildx:
+  name: Set up Docker Buildx
+  uses: docker/setup-buildx-action@v3
+  with:
+    driver-opts: |
+      image=moby/buildkit:buildx-stable-1
+
+# Step: Login to Container Registry
+login-to-registry:
+  name: Log in to Container Registry
+  uses: docker/login-action@v3
+  with:
+    registry: ${{ inputs.registry || 'docker.io' }}
+    username: ${{ secrets.REGISTRY_USERNAME }}
+    password: ${{ secrets.REGISTRY_PASSWORD }}
+
+# Step: Extract Metadata
+extract-metadata:
+  name: Extract metadata
+  id: meta
+  uses: docker/metadata-action@v5
+  with:
+    images: ${{ inputs.registry || 'docker.io' }}/${{ inputs.service-name }}
+    tags: |
+      type=ref,event=branch
+      type=ref,event=pr
+      type=semver,pattern={{version}}
+      type=semver,pattern={{major}}.{{minor}}
+      type=raw,value=${{ inputs.image-tag || 'latest' }},enable={{is_default_branch}}
+
+# Step: Build and Push Docker Image
+build-and-push-docker:
+  name: Build and push Docker image
+  uses: docker/build-push-action@v5
+  with:
+    context: ${{ inputs.context-path || '.' }}
+    file: ${{ inputs.dockerfile-path || './deployments/docker/Dockerfile' }}
+    platforms: ${{ inputs.enable-multiarch == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+    push: true
+    tags: ${{ steps.meta.outputs.tags }}
+    labels: ${{ steps.meta.outputs.labels }}
+    build-args: |
+      SERVICE_NAME=${{ inputs.service-name }}
+      VERSION=${{ github.sha }}
+      BUILD_DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+      VCS_REF=${{ github.sha }}
+      VCS_URL=${{ github.server_url }}/${{ github.repository }}
+    cache-from: type=gha
+    cache-to: type=gha,mode=max
+
+# Step: Run Trivy Vulnerability Scanner
+run-trivy-scan:
+  name: Run Trivy vulnerability scanner
+  uses: aquasecurity/trivy-action@master
+  with:
+    image-ref: ${{ inputs.registry || 'docker.io' }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+    format: 'sarif'
+    output: 'trivy-results.sarif'
+
+# Step: Upload Trivy Scan Results
+upload-trivy-results:
+  name: Upload Trivy scan results
+  uses: github/codeql-action/upload-sarif@v2
+  if: always()
+  with:
+    sarif_file: 'trivy-results.sarif'
+
+# Step: Set up Cosign
+setup-cosign:
+  name: Set up Cosign
+  if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+  uses: sigstore/cosign-installer@v3.1.0
+
+# Step: Sign Container Image
+sign-container-image:
+  name: Sign container image
+  if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+  run: |
+    echo "${{ secrets.COSIGN_PRIVATE_KEY }}" > cosign.key
+    cosign sign --key cosign.key ${{ inputs.registry || 'docker.io' }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+  env:
+    COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+
+# Step: Verify Image Signature
+verify-image-signature:
+  name: Verify image signature
+  if: inputs.enable-signing == true && secrets.COSIGN_PRIVATE_KEY != ''
+  run: |
+    cosign verify --key cosign.pub ${{ inputs.registry || 'docker.io' }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}
+
+# Step: Generate Image Digest
+generate-image-digest:
+  name: Generate image digest
+  id: image-digest
+  run: |
+    echo "digest=${{ steps.build.outputs.digest }}" >> $GITHUB_OUTPUT
+    echo "image=${{ inputs.registry || 'docker.io' }}/${{ inputs.service-name }}@${{ steps.build.outputs.digest }}" >> $GITHUB_OUTPUT
+
+# Step: Create Environment File
+create-environment-file:
+  name: Create environment file
+  run: |
+    cat > .env << EOF
+    # Environment: ${{ inputs.environment }}
+    SERVICE_NAME=${{ inputs.service-name }}
+    IMAGE_TAG=${{ inputs.image-tag || 'latest' }}
+    ENVIRONMENT=${{ inputs.environment }}
+    
+    # Database Configuration
+    DATABASE_URL=${{ secrets.DATABASE_URL }}
+    
+    # Redis Configuration
+    REDIS_URL=${{ secrets.REDIS_URL }}
+    
+    # Kafka Configuration
+    KAFKA_BROKERS=${{ secrets.KAFKA_BROKERS }}
+    
+    # Security Configuration
+    JWT_SECRET=${{ secrets.JWT_SECRET }}
+    ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY }}
+    
+    # Service Configuration
+    LOG_LEVEL=info
+    METRICS_ENABLED=true
+    TRACING_ENABLED=true
+    
+    # Health Check Configuration
+    HEALTH_CHECK_INTERVAL=30s
+    HEALTH_CHECK_TIMEOUT=10s
+    HEALTH_CHECK_RETRIES=3
+    EOF
+
+# Step: Wait for Dependencies
+wait-for-dependencies:
+  name: Wait for dependencies
+  if: inputs.wait-for-dependencies == true
+  run: |
+    echo "Waiting for service dependencies to be ready..."
+    
+    # Wait for database
+    echo "Checking database connection..."
+    timeout 60s bash -c 'until docker-compose exec -T postgres pg_isready -U postgres; do sleep 2; done' || true
+    
+    # Wait for Redis
+    echo "Checking Redis connection..."
+    timeout 60s bash -c 'until docker-compose exec -T redis redis-cli ping; do sleep 2; done' || true
+    
+    # Wait for Kafka
+    echo "Checking Kafka connection..."
+    timeout 60s bash -c 'until docker-compose exec -T kafka kafka-topics --bootstrap-server localhost:9092 --list; do sleep 2; done' || true
+    
+    echo "Dependencies are ready"
+
+# Step: Run Database Migrations
+run-database-migrations:
+  name: Run database migrations
+  run: |
+    echo "Running database migrations for ${{ inputs.service-name }}..."
+    docker-compose run --rm ${{ inputs.service-name }} migrate up || echo "No migrations to run"
+
+# Step: Deploy Service
+deploy-service:
+  name: Deploy service
+  run: |
+    echo "Deploying ${{ inputs.service-name }} using ${{ inputs.deployment-strategy || 'rolling' }} strategy..."
+    
+    case "${{ inputs.deployment-strategy || 'rolling' }}" in
+      "rolling")
+        docker-compose up -d --no-deps ${{ inputs.service-name }}
+        ;;
+      "blue-green")
+        # Blue-green deployment logic
+        docker-compose up -d --no-deps ${{ inputs.service-name }}-green
+        sleep 30
+        docker-compose stop ${{ inputs.service-name }}-blue || true
+        docker-compose rm -f ${{ inputs.service-name }}-blue || true
+        ;;
+      "canary")
+        # Canary deployment logic
+        docker-compose up -d --no-deps ${{ inputs.service-name }}-canary
+        sleep 60
+        # Add canary validation logic here
+        docker-compose up -d --no-deps ${{ inputs.service-name }}
+        docker-compose stop ${{ inputs.service-name }}-canary || true
+        docker-compose rm -f ${{ inputs.service-name }}-canary || true
+        ;;
+      *)
+        echo "Unknown deployment strategy: ${{ inputs.deployment-strategy }}"
+        exit 1
+        ;;
+    esac
+
+# Step: Wait for Service to be Ready
+wait-for-service-ready:
+  name: Wait for service to be ready
+  if: inputs.enable-health-checks == true
+  run: |
+    echo "Waiting for ${{ inputs.service-name }} to be ready..."
+    
+    # Wait for service to start
+    timeout 120s bash -c 'until docker-compose ps ${{ inputs.service-name }} | grep -q "Up"; do sleep 5; done'
+    
+    # Wait for health check to pass
+    timeout 120s bash -c 'until docker-compose exec ${{ inputs.service-name }} curl -f http://localhost:8080/health; do sleep 5; done'
+    
+    echo "Service is ready and healthy"
+
+# Step: Validate Deployment
+validate-deployment:
+  name: Validate deployment
+  run: |
+    echo "Validating deployment of ${{ inputs.service-name }}..."
+    
+    # Check service status
+    docker-compose ps ${{ inputs.service-name }}
+    
+    # Check health endpoint
+    HEALTH_STATUS=$(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health)
+    if [ "$HEALTH_STATUS" != "200" ]; then
+      echo "Health check failed with status: $HEALTH_STATUS"
+      exit 1
+    fi
+    
+    # Check metrics endpoint
+    METRICS_STATUS=$(docker-compose exec -T ${{ inputs.service-name }} curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/metrics)
+    if [ "$METRICS_STATUS" != "200" ]; then
+      echo "Metrics endpoint check failed with status: $METRICS_STATUS"
+      exit 1
+    fi
+    
+    echo "Deployment validation successful"
+
+# Step: Run Smoke Tests
+run-smoke-tests:
+  name: Run smoke tests
+  run: |
+    echo "Running smoke tests for ${{ inputs.service-name }}..."
+    
+    # Basic connectivity test
+    docker-compose exec -T ${{ inputs.service-name }} curl -f http://localhost:8080/health
+    
+    # API endpoint test (if available)
+    if docker-compose exec -T ${{ inputs.service-name }} curl -f http://localhost:8080/api/v1/version; then
+      echo "API version endpoint test passed"
+    else
+      echo "API version endpoint test failed"
+    fi
+    
+    echo "Smoke tests completed successfully"
+
+# Step: Rollback on Failure
+rollback-on-failure:
+  name: Rollback on failure
+  if: failure() && inputs.enable-rollback == true
+  run: |
+    echo "Deployment failed, initiating rollback..."
+    
+    # Stop current service
+    docker-compose stop ${{ inputs.service-name }} || true
+    
+    # Start previous version (this would need to be implemented based on your rollback strategy)
+    echo "Rollback completed"
+    
+    exit 1

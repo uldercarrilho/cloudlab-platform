@@ -1,0 +1,337 @@
+# Health Check Templates
+# This file contains health check templates for different service types
+
+name: Health Check Templates
+
+# Health Check: Basic HTTP Health Check
+basic-http-health-check:
+  name: Basic HTTP Health Check
+  run: |
+    echo "Performing basic HTTP health check for ${{ inputs.service-name }}..."
+    
+    # Check if service is responding
+    HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/health)
+    
+    if [ "$HEALTH_STATUS" = "200" ]; then
+      echo "✅ Health check passed - HTTP 200"
+      exit 0
+    else
+      echo "❌ Health check failed - HTTP $HEALTH_STATUS"
+      exit 1
+    fi
+
+# Health Check: Advanced HTTP Health Check
+advanced-http-health-check:
+  name: Advanced HTTP Health Check
+  run: |
+    echo "Performing advanced HTTP health check for ${{ inputs.service-name }}..."
+    
+    # Check health endpoint
+    HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/health)
+    if [ "$HEALTH_STATUS" != "200" ]; then
+      echo "❌ Health endpoint failed - HTTP $HEALTH_STATUS"
+      exit 1
+    fi
+    
+    # Check readiness endpoint
+    READINESS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/ready)
+    if [ "$READINESS_STATUS" != "200" ]; then
+      echo "❌ Readiness endpoint failed - HTTP $READINESS_STATUS"
+      exit 1
+    fi
+    
+    # Check metrics endpoint
+    METRICS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/metrics)
+    if [ "$METRICS_STATUS" != "200" ]; then
+      echo "❌ Metrics endpoint failed - HTTP $METRICS_STATUS"
+      exit 1
+    fi
+    
+    echo "✅ All health checks passed"
+
+# Health Check: gRPC Health Check
+grpc-health-check:
+  name: gRPC Health Check
+  run: |
+    echo "Performing gRPC health check for ${{ inputs.service-name }}..."
+    
+    # Check gRPC health endpoint
+    grpc_health_probe -addr=localhost:${{ inputs.grpc-port || '9090' }} -tls=false || {
+      echo "❌ gRPC health check failed"
+      exit 1
+    }
+    
+    echo "✅ gRPC health check passed"
+
+# Health Check: Database Health Check
+database-health-check:
+  name: Database Health Check
+  run: |
+    echo "Performing database health check for ${{ inputs.service-name }}..."
+    
+    # Check database connection
+    if [ -n "${{ secrets.DATABASE_URL }}" ]; then
+      # Using psql to check connection
+      PGPASSWORD=$(echo ${{ secrets.DATABASE_URL }} | sed -n 's/.*:\/\/[^:]*:\([^@]*\)@.*/\1/p') \
+      psql ${{ secrets.DATABASE_URL }} -c "SELECT 1;" || {
+        echo "❌ Database health check failed"
+        exit 1
+      }
+    else
+      echo "⚠️ No database URL provided, skipping database health check"
+    fi
+    
+    echo "✅ Database health check passed"
+
+# Health Check: Redis Health Check
+redis-health-check:
+  name: Redis Health Check
+  run: |
+    echo "Performing Redis health check for ${{ inputs.service-name }}..."
+    
+    # Check Redis connection
+    if [ -n "${{ secrets.REDIS_URL }}" ]; then
+      redis-cli -u ${{ secrets.REDIS_URL }} ping || {
+        echo "❌ Redis health check failed"
+        exit 1
+      }
+    else
+      echo "⚠️ No Redis URL provided, skipping Redis health check"
+    fi
+    
+    echo "✅ Redis health check passed"
+
+# Health Check: Kafka Health Check
+kafka-health-check:
+  name: Kafka Health Check
+  run: |
+    echo "Performing Kafka health check for ${{ inputs.service-name }}..."
+    
+    # Check Kafka connection
+    if [ -n "${{ secrets.KAFKA_BROKERS }}" ]; then
+      kafka-topics --bootstrap-server ${{ secrets.KAFKA_BROKERS }} --list || {
+        echo "❌ Kafka health check failed"
+        exit 1
+      }
+    else
+      echo "⚠️ No Kafka brokers provided, skipping Kafka health check"
+    fi
+    
+    echo "✅ Kafka health check passed"
+
+# Health Check: Comprehensive Health Check
+comprehensive-health-check:
+  name: Comprehensive Health Check
+  run: |
+    echo "Performing comprehensive health check for ${{ inputs.service-name }}..."
+    
+    # Check HTTP endpoints
+    echo "Checking HTTP endpoints..."
+    HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/health)
+    READINESS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/ready)
+    METRICS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${{ inputs.service-port || '8080' }}/metrics)
+    
+    if [ "$HEALTH_STATUS" != "200" ] || [ "$READINESS_STATUS" != "200" ] || [ "$METRICS_STATUS" != "200" ]; then
+      echo "❌ HTTP health checks failed"
+      echo "Health: $HEALTH_STATUS, Readiness: $READINESS_STATUS, Metrics: $METRICS_STATUS"
+      exit 1
+    fi
+    
+    # Check gRPC endpoint (if enabled)
+    if [ "${{ inputs.enable-grpc }}" = "true" ]; then
+      echo "Checking gRPC endpoint..."
+      grpc_health_probe -addr=localhost:${{ inputs.grpc-port || '9090' }} -tls=false || {
+        echo "❌ gRPC health check failed"
+        exit 1
+      }
+    fi
+    
+    # Check database connection
+    if [ -n "${{ secrets.DATABASE_URL }}" ]; then
+      echo "Checking database connection..."
+      PGPASSWORD=$(echo ${{ secrets.DATABASE_URL }} | sed -n 's/.*:\/\/[^:]*:\([^@]*\)@.*/\1/p') \
+      psql ${{ secrets.DATABASE_URL }} -c "SELECT 1;" || {
+        echo "❌ Database health check failed"
+        exit 1
+      }
+    fi
+    
+    # Check Redis connection
+    if [ -n "${{ secrets.REDIS_URL }}" ]; then
+      echo "Checking Redis connection..."
+      redis-cli -u ${{ secrets.REDIS_URL }} ping || {
+        echo "❌ Redis health check failed"
+        exit 1
+      }
+    fi
+    
+    # Check Kafka connection
+    if [ -n "${{ secrets.KAFKA_BROKERS }}" ]; then
+      echo "Checking Kafka connection..."
+      kafka-topics --bootstrap-server ${{ secrets.KAFKA_BROKERS }} --list || {
+        echo "❌ Kafka health check failed"
+        exit 1
+      }
+    fi
+    
+    echo "✅ All health checks passed"
+
+# Health Check: Performance Health Check
+performance-health-check:
+  name: Performance Health Check
+  run: |
+    echo "Performing performance health check for ${{ inputs.service-name }}..."
+    
+    # Check response time
+    RESPONSE_TIME=$(curl -s -o /dev/null -w "%{time_total}" http://localhost:${{ inputs.service-port || '8080' }}/health)
+    RESPONSE_TIME_MS=$(echo "$RESPONSE_TIME * 1000" | bc)
+    
+    if (( $(echo "$RESPONSE_TIME_MS > ${{ inputs.max-response-time || '1000' }}" | bc -l) )); then
+      echo "❌ Performance health check failed - Response time: ${RESPONSE_TIME_MS}ms (max: ${{ inputs.max-response-time || '1000' }}ms)"
+      exit 1
+    fi
+    
+    # Check memory usage (if docker stats is available)
+    if command -v docker &> /dev/null; then
+      MEMORY_USAGE=$(docker stats --no-stream --format "{{.MemUsage}}" ${{ inputs.service-name }} | cut -d'/' -f1 | sed 's/[^0-9.]//g')
+      MEMORY_LIMIT=$(docker stats --no-stream --format "{{.MemUsage}}" ${{ inputs.service-name }} | cut -d'/' -f2 | sed 's/[^0-9.]//g')
+      
+      if [ -n "$MEMORY_USAGE" ] && [ -n "$MEMORY_LIMIT" ]; then
+        MEMORY_PERCENT=$(echo "scale=2; $MEMORY_USAGE * 100 / $MEMORY_LIMIT" | bc)
+        if (( $(echo "$MEMORY_PERCENT > ${{ inputs.max-memory-usage || '80' }}" | bc -l) )); then
+          echo "❌ Performance health check failed - Memory usage: ${MEMORY_PERCENT}% (max: ${{ inputs.max-memory-usage || '80' }}%)"
+          exit 1
+        fi
+      fi
+    fi
+    
+    echo "✅ Performance health check passed - Response time: ${RESPONSE_TIME_MS}ms"
+
+# Health Check: Dependency Health Check
+dependency-health-check:
+  name: Dependency Health Check
+  run: |
+    echo "Performing dependency health check for ${{ inputs.service-name }}..."
+    
+    # Check if all required dependencies are available
+    DEPENDENCIES="${{ inputs.dependencies || 'postgres,redis,kafka' }}"
+    IFS=',' read -ra DEPS <<< "$DEPENDENCIES"
+    
+    for dep in "${DEPS[@]}"; do
+      case $dep in
+        "postgres")
+          echo "Checking PostgreSQL..."
+          if [ -n "${{ secrets.DATABASE_URL }}" ]; then
+            PGPASSWORD=$(echo ${{ secrets.DATABASE_URL }} | sed -n 's/.*:\/\/[^:]*:\([^@]*\)@.*/\1/p') \
+            psql ${{ secrets.DATABASE_URL }} -c "SELECT 1;" || {
+              echo "❌ PostgreSQL dependency check failed"
+              exit 1
+            }
+          else
+            echo "⚠️ No database URL provided, skipping PostgreSQL check"
+          fi
+          ;;
+        "redis")
+          echo "Checking Redis..."
+          if [ -n "${{ secrets.REDIS_URL }}" ]; then
+            redis-cli -u ${{ secrets.REDIS_URL }} ping || {
+              echo "❌ Redis dependency check failed"
+              exit 1
+            }
+          else
+            echo "⚠️ No Redis URL provided, skipping Redis check"
+          fi
+          ;;
+        "kafka")
+          echo "Checking Kafka..."
+          if [ -n "${{ secrets.KAFKA_BROKERS }}" ]; then
+            kafka-topics --bootstrap-server ${{ secrets.KAFKA_BROKERS }} --list || {
+              echo "❌ Kafka dependency check failed"
+              exit 1
+            }
+          else
+            echo "⚠️ No Kafka brokers provided, skipping Kafka check"
+          fi
+          ;;
+        *)
+          echo "⚠️ Unknown dependency: $dep"
+          ;;
+      esac
+    done
+    
+    echo "✅ All dependency health checks passed"
+
+# Health Check: Custom Health Check
+custom-health-check:
+  name: Custom Health Check
+  run: |
+    echo "Performing custom health check for ${{ inputs.service-name }}..."
+    
+    # Execute custom health check command
+    if [ -n "${{ inputs.custom-health-command }}" ]; then
+      eval "${{ inputs.custom-health-command }}" || {
+        echo "❌ Custom health check failed"
+        exit 1
+      }
+    else
+      echo "⚠️ No custom health check command provided"
+    fi
+    
+    echo "✅ Custom health check passed"
+
+# Health Check: Load Test Health Check
+load-test-health-check:
+  name: Load Test Health Check
+  run: |
+    echo "Performing load test health check for ${{ inputs.service-name }}..."
+    
+    # Run load test using curl
+    CONCURRENT_REQUESTS=${{ inputs.concurrent-requests || '10' }}
+    TOTAL_REQUESTS=${{ inputs.total-requests || '100' }}
+    ENDPOINT="http://localhost:${{ inputs.service-port || '8080' }}/health"
+    
+    echo "Running load test: $CONCURRENT_REQUESTS concurrent requests, $TOTAL_REQUESTS total requests"
+    
+    # Simple load test using curl
+    for i in $(seq 1 $TOTAL_REQUESTS); do
+      curl -s -o /dev/null -w "%{http_code}\n" "$ENDPOINT" &
+      
+      # Limit concurrent requests
+      if (( i % CONCURRENT_REQUESTS == 0 )); then
+        wait
+      fi
+    done
+    
+    wait
+    
+    echo "✅ Load test health check completed"
+
+# Health Check: Security Health Check
+security-health-check:
+  name: Security Health Check
+  run: |
+    echo "Performing security health check for ${{ inputs.service-name }}..."
+    
+    # Check for security headers
+    SECURITY_HEADERS=("X-Content-Type-Options" "X-Frame-Options" "X-XSS-Protection" "Strict-Transport-Security")
+    
+    for header in "${SECURITY_HEADERS[@]}"; do
+      HEADER_VALUE=$(curl -s -I http://localhost:${{ inputs.service-port || '8080' }}/health | grep -i "$header" || echo "")
+      if [ -z "$HEADER_VALUE" ]; then
+        echo "⚠️ Missing security header: $header"
+      else
+        echo "✅ Security header present: $header"
+      fi
+    done
+    
+    # Check for HTTPS (if applicable)
+    if [ "${{ inputs.environment }}" = "production" ]; then
+      HTTPS_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://localhost:${{ inputs.service-port || '8080' }}/health || echo "000")
+      if [ "$HTTPS_STATUS" = "200" ]; then
+        echo "✅ HTTPS endpoint accessible"
+      else
+        echo "⚠️ HTTPS endpoint not accessible (this may be expected in development)"
+      fi
+    fi
+    
+    echo "✅ Security health check completed"

@@ -1,0 +1,226 @@
+# Staging Environment Configuration
+# This file defines the configuration for the staging environment
+
+name: Staging Environment
+
+# Environment variables for staging
+env:
+  ENVIRONMENT: staging
+  LOG_LEVEL: info
+  METRICS_ENABLED: true
+  TRACING_ENABLED: true
+  DEBUG_MODE: false
+  
+  # Database Configuration
+  DB_HOST: staging-db.cloudlab.internal
+  DB_PORT: 5432
+  DB_NAME: cloudlab_staging
+  DB_USER: cloudlab_staging
+  DB_PASSWORD: ${DB_PASSWORD}
+  DB_SSL_MODE: require
+  DB_MAX_CONNECTIONS: 20
+  DB_MAX_IDLE_CONNECTIONS: 10
+  DB_CONNECTION_MAX_LIFETIME: 2h
+  
+  # Redis Configuration
+  REDIS_HOST: staging-redis.cloudlab.internal
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_DB: 0
+  REDIS_POOL_SIZE: 20
+  REDIS_TLS_ENABLED: true
+  
+  # Kafka Configuration
+  KAFKA_BROKERS: staging-kafka.cloudlab.internal:9092
+  KAFKA_GROUP_ID: cloudlab-staging
+  KAFKA_AUTO_OFFSET_RESET: latest
+  KAFKA_ENABLE_AUTO_COMMIT: true
+  KAFKA_SESSION_TIMEOUT_MS: 30000
+  KAFKA_SECURITY_PROTOCOL: SASL_SSL
+  KAFKA_SASL_MECHANISM: PLAIN
+  
+  # Service Configuration
+  SERVICE_PORT: 8080
+  GRPC_PORT: 9090
+  HEALTH_CHECK_INTERVAL: 30s
+  HEALTH_CHECK_TIMEOUT: 10s
+  HEALTH_CHECK_RETRIES: 3
+  
+  # Security Configuration
+  JWT_SECRET: ${JWT_SECRET}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  CORS_ALLOWED_ORIGINS: "https://staging.cloudlab.com,https://staging-api.cloudlab.com"
+  CORS_ALLOWED_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+  CORS_ALLOWED_HEADERS: "Content-Type,Authorization,X-Requested-With"
+  
+  # Monitoring Configuration
+  PROMETHEUS_ENABLED: true
+  PROMETHEUS_PORT: 9091
+  JAEGER_ENABLED: true
+  JAEGER_ENDPOINT: http://staging-jaeger.cloudlab.internal:14268/api/traces
+  JAEGER_SERVICE_NAME: cloudlab-staging
+  
+  # Feature Flags
+  FEATURE_ANALYTICS_ENABLED: true
+  FEATURE_SEARCH_ENABLED: true
+  FEATURE_CACHING_ENABLED: true
+  FEATURE_RATE_LIMITING_ENABLED: true
+  FEATURE_CIRCUIT_BREAKER_ENABLED: true
+  
+  # Performance Configuration
+  CACHE_TTL: 600s
+  CACHE_MAX_SIZE: 5000
+  REQUEST_TIMEOUT: 30s
+  CONNECTION_TIMEOUT: 10s
+  
+  # Staging-specific settings
+  HOT_RELOAD: false
+  AUTO_MIGRATE: true
+  SEED_DATA: false
+  MOCK_EXTERNAL_SERVICES: false
+
+# Resource limits for staging
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 200m
+    memory: 256Mi
+
+# Health check configuration
+health_checks:
+  liveness:
+    path: /health
+    port: 8080
+    initial_delay: 30s
+    period: 10s
+    timeout: 5s
+    failure_threshold: 3
+  readiness:
+    path: /ready
+    port: 8080
+    initial_delay: 10s
+    period: 5s
+    timeout: 3s
+    failure_threshold: 3
+
+# Service dependencies for staging
+dependencies:
+  - name: postgres
+    type: database
+    required: true
+    health_check: "pg_isready -U cloudlab_staging"
+  - name: redis
+    type: cache
+    required: true
+    health_check: "redis-cli ping"
+  - name: kafka
+    type: message_queue
+    required: true
+    health_check: "kafka-topics --bootstrap-server staging-kafka.cloudlab.internal:9092 --list"
+  - name: prometheus
+    type: monitoring
+    required: true
+    health_check: "curl -f http://staging-prometheus.cloudlab.internal:9090/-/healthy"
+  - name: jaeger
+    type: tracing
+    required: true
+    health_check: "curl -f http://staging-jaeger.cloudlab.internal:16686/"
+
+# Deployment configuration
+deployment:
+  strategy: rolling
+  replicas: 2
+  update_period: 30s
+  max_unavailable: 1
+  max_surge: 1
+  
+  # Staging-specific deployment settings
+  auto_restart: true
+  watch_files: false
+  hot_reload: false
+
+# Security configuration for staging
+security:
+  # Staging security settings
+  disable_auth: false
+  allow_insecure_connections: false
+  skip_ssl_verification: false
+  debug_mode: false
+  
+  # Rate limiting
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 1000
+    burst_size: 100
+  
+  # CORS settings
+  cors:
+    enabled: true
+    allow_credentials: true
+    max_age: 3600
+
+# Logging configuration
+logging:
+  level: info
+  format: json
+  output: stdout
+  include_timestamp: true
+  include_level: true
+  include_service: true
+  include_trace_id: true
+  
+  # Staging-specific logging
+  log_requests: true
+  log_responses: false
+  log_sql_queries: false
+  log_grpc_calls: false
+
+# Metrics configuration
+metrics:
+  enabled: true
+  port: 9091
+  path: /metrics
+  include_system_metrics: true
+  include_business_metrics: true
+  include_custom_metrics: true
+  
+  # Staging-specific metrics
+  debug_metrics: false
+  verbose_metrics: false
+
+# Tracing configuration
+tracing:
+  enabled: true
+  service_name: cloudlab-staging
+  endpoint: http://staging-jaeger.cloudlab.internal:14268/api/traces
+  sampling_rate: 0.1  # 10% sampling in staging
+  include_grpc: true
+  include_http: true
+  include_database: true
+  
+  # Staging-specific tracing
+  debug_traces: false
+  log_traces: false
+
+# Load balancing configuration
+load_balancer:
+  enabled: true
+  algorithm: round_robin
+  health_check:
+    enabled: true
+    interval: 10s
+    timeout: 5s
+    healthy_threshold: 2
+    unhealthy_threshold: 3
+
+# Auto-scaling configuration
+autoscaling:
+  enabled: true
+  min_replicas: 2
+  max_replicas: 10
+  target_cpu_utilization: 70
+  target_memory_utilization: 80
+  scale_up_cooldown: 300s
+  scale_down_cooldown: 600s

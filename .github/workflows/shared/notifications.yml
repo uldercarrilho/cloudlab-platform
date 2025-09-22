@@ -1,0 +1,447 @@
+# Notification Templates
+# This file contains notification templates for different workflow events
+
+name: Notification Templates
+
+# Notification: Workflow Success
+workflow-success:
+  name: Notify Workflow Success
+  if: success()
+  uses: 8398a7/action-slack@v3
+  with:
+    status: success
+    channel: '#deployments'
+    text: |
+      ✅ *${{ inputs.service-name }}* deployment to *${{ inputs.environment }}* succeeded!
+      
+      **Details:**
+      - Service: ${{ inputs.service-name }}
+      - Environment: ${{ inputs.environment }}
+      - Version: ${{ inputs.image-tag || github.sha }}
+      - Duration: ${{ job.duration }}
+      - Commit: ${{ github.sha }}
+      - Author: ${{ github.actor }}
+      
+      **Links:**
+      - [View Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+      - [View Commit](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Workflow Failure
+workflow-failure:
+  name: Notify Workflow Failure
+  if: failure()
+  uses: 8398a7/action-slack@v3
+  with:
+    status: failure
+    channel: '#deployments'
+    text: |
+      ❌ *${{ inputs.service-name }}* deployment to *${{ inputs.environment }}* failed!
+      
+      **Details:**
+      - Service: ${{ inputs.service-name }}
+      - Environment: ${{ inputs.environment }}
+      - Version: ${{ inputs.image-tag || github.sha }}
+      - Duration: ${{ job.duration }}
+      - Commit: ${{ github.sha }}
+      - Author: ${{ github.actor }}
+      - Failed Step: ${{ job.status }}
+      
+      **Links:**
+      - [View Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+      - [View Commit](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
+      
+      **Action Required:**
+      Please check the logs and take appropriate action.
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Workflow Cancelled
+workflow-cancelled:
+  name: Notify Workflow Cancelled
+  if: cancelled()
+  uses: 8398a7/action-slack@v3
+  with:
+    status: cancelled
+    channel: '#deployments'
+    text: |
+      ⏹️ *${{ inputs.service-name }}* deployment to *${{ inputs.environment }}* was cancelled!
+      
+      **Details:**
+      - Service: ${{ inputs.service-name }}
+      - Environment: ${{ inputs.environment }}
+      - Version: ${{ inputs.image-tag || github.sha }}
+      - Duration: ${{ job.duration }}
+      - Commit: ${{ github.sha }}
+      - Author: ${{ github.actor }}
+      
+      **Links:**
+      - [View Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Security Scan Results
+security-scan-results:
+  name: Notify Security Scan Results
+  if: always()
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#security",
+        "attachments": [
+          {
+            "color": "${{ job.status == 'success' && 'good' || 'danger' }}",
+            "title": "Security Scan Results for ${{ inputs.service-name }}",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Status",
+                "value": "${{ job.status == 'success' && '✅ Passed' || '❌ Failed' }}",
+                "short": true
+              },
+              {
+                "title": "Scan Level",
+                "value": "${{ inputs.scan-level || 'standard' }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Security Report",
+                "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Deployment Started
+deployment-started:
+  name: Notify Deployment Started
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#deployments",
+        "attachments": [
+          {
+            "color": "warning",
+            "title": "🚀 Deployment Started",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Strategy",
+                "value": "${{ inputs.deployment-strategy || 'rolling' }}",
+                "short": true
+              },
+              {
+                "title": "Version",
+                "value": "${{ inputs.image-tag || github.sha }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Deployment",
+                "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Rollback Initiated
+rollback-initiated:
+  name: Notify Rollback Initiated
+  if: failure() && inputs.enable-rollback == true
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#deployments",
+        "attachments": [
+          {
+            "color": "danger",
+            "title": "🔄 Rollback Initiated",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Reason",
+                "value": "Deployment failure detected",
+                "short": false
+              },
+              {
+                "title": "Previous Version",
+                "value": "${{ inputs.previous-image-tag || 'unknown' }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Rollback",
+                "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Health Check Failed
+health-check-failed:
+  name: Notify Health Check Failed
+  if: failure() && contains(job.steps.*.outcome, 'failure')
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#alerts",
+        "attachments": [
+          {
+            "color": "danger",
+            "title": "🚨 Health Check Failed",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Health Check",
+                "value": "Failed after ${{ inputs.health-check-retries || '3' }} attempts",
+                "short": false
+              },
+              {
+                "title": "Timestamp",
+                "value": "${{ github.event.head_commit.timestamp }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Logs",
+                "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              },
+              {
+                "type": "button",
+                "text": "View Service",
+                "url": "${{ inputs.service-url || 'https://' + inputs.environment + '.cloudlab.com' }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Performance Alert
+performance-alert:
+  name: Notify Performance Alert
+  if: inputs.performance-threshold-exceeded == true
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#performance",
+        "attachments": [
+          {
+            "color": "warning",
+            "title": "⚠️ Performance Alert",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Metric",
+                "value": "${{ inputs.performance-metric || 'Response Time' }}",
+                "short": true
+              },
+              {
+                "title": "Current Value",
+                "value": "${{ inputs.current-value || 'N/A' }}",
+                "short": true
+              },
+              {
+                "title": "Threshold",
+                "value": "${{ inputs.threshold || 'N/A' }}",
+                "short": true
+              },
+              {
+                "title": "Duration",
+                "value": "${{ inputs.duration || 'N/A' }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Metrics",
+                "url": "${{ inputs.metrics-url || 'https://grafana.cloudlab.com' }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Database Migration
+database-migration:
+  name: Notify Database Migration
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#database",
+        "attachments": [
+          {
+            "color": "info",
+            "title": "🗄️ Database Migration",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Migration Version",
+                "value": "${{ inputs.migration-version || 'N/A' }}",
+                "short": true
+              },
+              {
+                "title": "Status",
+                "value": "${{ job.status == 'success' && '✅ Completed' || '❌ Failed' }}",
+                "short": true
+              },
+              {
+                "title": "Duration",
+                "value": "${{ job.duration }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Migration",
+                "url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+# Notification: Feature Flag Update
+feature-flag-update:
+  name: Notify Feature Flag Update
+  uses: 8398a7/action-slack@v3
+  with:
+    status: custom
+    custom_payload: |
+      {
+        "channel": "#feature-flags",
+        "attachments": [
+          {
+            "color": "info",
+            "title": "🚩 Feature Flag Update",
+            "fields": [
+              {
+                "title": "Service",
+                "value": "${{ inputs.service-name }}",
+                "short": true
+              },
+              {
+                "title": "Environment",
+                "value": "${{ inputs.environment }}",
+                "short": true
+              },
+              {
+                "title": "Flag Name",
+                "value": "${{ inputs.flag-name || 'N/A' }}",
+                "short": true
+              },
+              {
+                "title": "New Value",
+                "value": "${{ inputs.flag-value || 'N/A' }}",
+                "short": true
+              },
+              {
+                "title": "Rollout Percentage",
+                "value": "${{ inputs.rollout-percentage || '100%' }}",
+                "short": true
+              }
+            ],
+            "actions": [
+              {
+                "type": "button",
+                "text": "View Flags",
+                "url": "${{ inputs.flags-url || 'https://flags.cloudlab.com' }}"
+              }
+            ]
+          }
+        ]
+      }
+  env:
+    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
